@@ -1826,6 +1826,14 @@ function updateGatedUI(){
   if(typeof initDBSPProgram==='function')initDBSPProgram();
   var cur=document.querySelector('.panel.on');
   if(cur&&typeof renderSubnav==='function'){var cn=cur.id.replace('panel-','');renderSubnav(hubOf(cn),cn);}
+  // Header button: show the team name once a team code is active, so players can see their code worked
+  var hu=document.getElementById('hdr-upgrade');
+  if(hu){
+    var tkh=userSubscription&&userSubscription.status==='active'&&userSubscription.team_key;
+    var tnames={rogue:'Rogue',sunder:'Sunder'};
+    if(currentUser&&tnames[tkh]){hu.textContent='\u2713 '+tnames[tkh];hu.title=tnames[tkh]+' team code active';}
+    else{hu.textContent='Upgrade / Code';hu.title='';}
+  }
   var banner=document.getElementById('trial-banner');
   if(banner){
     var isTrialling=userSubscription&&userSubscription.status==='trialling'&&currentUser;
