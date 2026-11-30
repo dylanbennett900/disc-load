@@ -797,6 +797,28 @@ body:has(#panel-dashboard.v2-on.on) #fab-log{display:none!important}
 .hv2-sdot.mid{background:#fbbf24}.hv2-sdot.hi{background:#f87171}
 .hv2-st{font-weight:700;font-size:15px}
 .hv2-ss{font-size:13px;color:#cbd5e1;line-height:1.5;margin-top:3px}
+.pl-grid{display:grid;grid-template-columns:40px 1fr auto;gap:6px 8px;align-items:center}
+.pl-hd{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--t3);font-family:var(--display)}
+.pl-dn{font-weight:700;color:var(--t3);font-size:12px}
+.pl-tog{padding:6px 10px;border-radius:10px;border:1.5px solid var(--bd2);background:var(--sf);color:var(--t3);font-size:12px;font-weight:700;min-width:58px}
+.pl-tog.on{background:var(--cyan);border-color:var(--cyan);color:#fff}.pl-tog.sm{min-width:0;padding:6px 8px;color:var(--t2)}
+.pl-seg{display:flex;border:1.5px solid var(--bd2);border-radius:10px;overflow:hidden}
+.pl-seg button{padding:6px 9px;font-size:11px;font-weight:700;background:var(--sf);color:var(--t3);border:none;border-left:1px solid var(--bd)}
+.pl-seg button:first-child{border-left:none}.pl-seg button.on{background:var(--green);color:#fff}
+.pl-week{border:1px solid var(--bd2);border-radius:12px;padding:2px 10px;background:var(--sf)}
+.pl-row{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+.pl-row:last-child{border-bottom:none}.pl-row.tgt{cursor:pointer}.pl-row.tgt:hover{background:var(--sf2)}
+.pl-row.sug{background:rgba(5,150,105,0.07);border-radius:8px}
+.pl-chips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.pl-chip{padding:5px 9px;border-radius:14px;font-size:11px;font-weight:700;border:1.5px solid var(--bd2);background:var(--sf);color:var(--t2)}
+.pl-chip.team{border-color:transparent;background:rgba(8,145,178,0.1);color:var(--cyan)}
+.pl-chip.run{border-color:var(--green);color:var(--green)}.pl-chip.gym{border-color:var(--bd2)}
+.pl-chip.sel{background:var(--t);color:var(--sf);border-color:var(--t)}
+.pl-chip.bad{border-color:#dc2626;color:#dc2626}.pl-chip.warn{border-color:#d97706;color:#b45309}
+.pl-rest{font-size:12px;color:var(--t4)}.pl-sugtag{font-size:10px;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:.5px}
+.pl-un{padding:8px 0;font-size:12px;color:var(--t3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pl-iss{margin-top:10px;font-size:12px;line-height:1.5}.pl-iss .bad{color:#dc2626}.pl-iss .warn{color:#b45309}
+.pl-link{background:none;border:none;padding:0;color:var(--cyan);font-weight:700;font-size:12px;text-decoration:underline}
 .hw-head{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px}
 .hw-t{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3)}
 .hw-c{font-size:12px;font-weight:700;color:var(--t2)}
@@ -4402,6 +4424,7 @@ function ensureWkSheet(){
 }
 function openWeekSheet(dateIso){
   if(!currentUser){signIn();return;}
+  if(!dateIso&&plannerV2On()){openPlanner();return;}
   ensureWkSheet();
   wkOvDate=dateIso||null;wkEditDay=-1;
   if(wkOvDate){wkDraft={team:[],gym:(weekTpl&&weekTpl.gym)||'am',days:null,day:(itemsFor(new Date(dateIso+'T12:00:00'))||[]).slice()};}
@@ -4465,6 +4488,136 @@ function maybePromptWeek(){
     if(busy&&tries++<60){setTimeout(go,1500);return;}
     openWeekSheet();
   })();
+}
+
+
+// ── Week planner v2 (testing on the coach account first, Dec 2026) ──
+// Player sets team days (+ AM/PM) and when they can gym each day (AM / PM / not that day).
+// The app suggests where F&C and gym go using the week rules; the player can move anything, with a heads-up when a rule is broken.
+function plannerV2On(){return !!(currentUser&&currentUser.id===COACH_UID)}
+var PL_MOVABLE=['fcs','fca','fbp','lbp','lbs'];
+var PL_RUN={fcs:1,fca:1},PL_GYM={fbp:1,lbp:1,lbs:1,gd2:1};
+function plDefaults(){return{team:[1,3],teamTime:{1:'pm',3:'pm'},gymTime:['am','am','am','am','am','am',null]}}
+function plGymTime(i){var t=weekTpl;if(t&&t.gymTime)return t.gymTime[i]||null;return t&&t.gym||'am'}
+function plTeamTime(i){var t=weekTpl;return (t&&t.teamTime&&t.teamTime[i])||'pm'}
+// where each movable item sits: {fcs:dayIdx|-1,...}
+function plPlace(days){var p={};PL_MOVABLE.forEach(function(k){p[k]=-1});days.forEach(function(arr,i){arr.forEach(function(k){if(k in p)p[k]=i})});return p}
+function plBuild(team,p){
+  var days=[[],[],[],[],[],[],[]];team.forEach(function(i){days[i].push('team')});
+  PL_MOVABLE.forEach(function(k){if(p[k]>=0)days[p[k]].push(k)});
+  return days.map(function(x){return WK_ORDER.filter(function(k){return x.indexOf(k)>=0})});
+}
+// Rule checks on a placement. Returns [{k,msg,hard}] (k = the item the warning is about)
+function plIssues(d,p){
+  var T={},out=[];d.team.forEach(function(i){T[i]=1});
+  var gt=function(i){return d.gymTime[i]},tt=function(i){return d.teamTime[i]||'pm'};
+  ['fcs','fca'].forEach(function(k){if(p[k]>=0&&T[p[k]])out.push({k:k,msg:WK_ITEMS[k]+' is on a team training day',hard:1})});
+  ['fbp','lbp','lbs'].forEach(function(k){var i=p[k];if(i<0)return;
+    if(!gt(i))out.push({k:k,msg:WK_ITEMS[k]+': you said you can\'t gym '+WK_DAYS_LONG[i],hard:1});
+    else if(T[i]&&gt(i)===tt(i))out.push({k:k,msg:WK_ITEMS[k]+' and team training are both '+(gt(i)==='am'?'in the morning':'in the evening')+' on '+WK_DAYS_LONG[i],hard:1});});
+  if(p.fcs>=0&&p.fca>=0){
+    if(p.fca<p.fcs)out.push({k:'fca',msg:'Acceleration is before Speed. Speed comes first in the week',hard:1});
+    else if(p.fca===p.fcs)out.push({k:'fca',msg:'Speed and Acceleration on the same day',hard:1});
+    else if(p.fca-p.fcs<2)out.push({k:'fca',msg:'Speed and Acceleration are on back-to-back days'});}
+  if(p.lbs>=0){var runAfter=['fcs','fca'].some(function(k){return p[k]>p.lbs});
+    if(runAfter)out.push({k:'lbs',msg:'Lower Body Strength is before a run. Keep it last in the week',hard:1});
+    if(p.lbp>=0&&p.lbp===p.lbs-1)out.push({k:'lbp',msg:'Lower Body Power is the day before Lower Body Strength'});
+    if(p.lbp>p.lbs)out.push({k:'lbp',msg:'Lower Body Power is after Lower Body Strength'});}
+  if(p.fbp>=0&&p.lbp>=0&&p.fbp===p.lbp)out.push({k:'lbp',msg:'Two gym sessions on '+WK_DAYS_LONG[p.lbp]});
+  if(p.lbs>=0&&(p.lbs===p.fbp||p.lbs===p.lbp))out.push({k:'lbs',msg:'Two gym sessions on '+WK_DAYS_LONG[p.lbs]});
+  var rest=plBuild(d.team,p).filter(function(x){return !x.length}).length;
+  if(!rest)out.push({k:null,msg:'No rest day this week. Aim for at least one, ideally two'});
+  return out;
+}
+function plScore(d,p){
+  var s=0;plIssues(d,p).forEach(function(x){s+=x.hard?100:15});
+  if(p.fcs>=0&&p.fbp===p.fcs)s-=6; if(p.fca>=0&&p.lbs===p.fca)s-=6;   // pairings
+  if(p.fca>5)s+=4;                                                      // accel by Saturday
+  if(p.fcs>=0&&p.fbp>=0&&p.fbp>p.fcs)s+=3;                              // FB Power opens the week
+  if(p.fcs>=0&&p.fca>=0&&p.lbp>=0){var mid=(p.fcs+p.fca)/2;s+=Math.abs(p.lbp-mid);if(p.lbp<=p.fcs||p.lbp>=p.fca)s+=4;}
+  if(p.fcs>=0)s+=p.fcs*0.5;                                             // earlier speed
+  if(p.fcs>=0&&p.fca>p.fcs)s-=(p.fca-p.fcs)*0.6;                         // spread speed and accel
+  if(p.fbp>=0&&p.lbp>=0&&p.fbp>p.lbp)s+=5;                              // FB Power before LB Power
+  var rest=plBuild(d.team,p).filter(function(x){return !x.length}).length;if(rest>=2)s-=3;
+  var days=plBuild(d.team,p);days.forEach(function(x){if(x.length>3)s+=10});
+  if(p.lbs>=0&&p.fca>=0&&p.lbs!==p.fca&&p.lbs>=0)s+=2;
+  return s;
+}
+// Best placement for the rules. Items that can't be placed sensibly are left out (shown as "not placed").
+function plSuggest(d){
+  var best=null,bs=1e9,r=[0,1,2,3,4,5,6];
+  r.forEach(function(a){r.forEach(function(b){if(b<=a)return;r.forEach(function(c){r.forEach(function(e){r.forEach(function(f){
+    var p={fcs:a,fca:b,fbp:c,lbp:e,lbs:f},sc=plScore(d,p);if(sc<bs){bs=sc;best=p;}});});});});});
+  // drop anything still breaking a hard rule (e.g. no gym days at all)
+  var iss=plIssues(d,best).filter(function(x){return x.hard&&x.k});
+  iss.forEach(function(x){if(PL_GYM[x.k]&&!d.gymTime[best[x.k]])best[x.k]=-1});
+  return best;
+}
+var plDraft=null,plSel=null;
+function openPlanner(){
+  ensureWkSheet();
+  var t=weekTpl||{},df=plDefaults();
+  var team=(t.team||df.team).slice(),tt={};team.forEach(function(i){tt[i]=(t.teamTime&&t.teamTime[i])||'pm'});
+  var gt=t.gymTime?t.gymTime.slice():[0,1,2,3,4,5,6].map(function(){return t.gym||'am'});
+  plDraft={team:team,teamTime:tt,gymTime:gt,p:null};
+  plDraft.p=t.days&&t.v===2?plPlace(t.days):plSuggest(plDraft);
+  plSel=null;renderPlanner();
+  document.getElementById('wk-overlay').classList.add('open');document.getElementById('wk-sheet').classList.add('open');
+}
+function plToggleTeam(i){var t=plDraft.team,k=t.indexOf(i);if(k>=0){t.splice(k,1);delete plDraft.teamTime[i];}else{t.push(i);t.sort();plDraft.teamTime[i]='pm';}plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+function plFlipTeamTime(i){plDraft.teamTime[i]=plDraft.teamTime[i]==='am'?'pm':'am';plDraft.p=plSuggest(plDraft);renderPlanner();}
+function plGym(i,v){plDraft.gymTime[i]=v;plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+function plPick(k){plSel=plSel===k?null:k;renderPlanner();}
+function plMove(k,i){plDraft.p[k]=i;plSel=null;renderPlanner();}
+function plReset(){plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+function renderPlanner(){
+  var s=document.getElementById('wk-sheet');if(!s||!plDraft)return;var d=plDraft,p=d.p,sug=plSuggest(d);
+  var iss=plIssues(d,p),issBy={};iss.forEach(function(x){if(x.k)(issBy[x.k]=issBy[x.k]||[]).push(x)});
+  var days=plBuild(d.team,p),onProg=programItemsOn();
+  var seg=function(cur,opts,fn){return '<div class="pl-seg">'+opts.map(function(o){return "<button class='"+(cur===o[0]?'on':'')+"' onclick=\""+fn(o[0])+"\">"+o[1]+"</button>"}).join('')+'</div>'};
+  var h='<div class="pf-title">Plan your week</div><div class="pf-sub">Set when you train and when you can get to the gym. We\'ll suggest where everything goes. Tap a session to move it.</div>';
+  h+='<div class="pl-grid"><div></div><div class="pl-hd">Team training</div><div class="pl-hd">Gym</div>';
+  WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0;
+    h+='<div class="pl-dn">'+n+'</div>'
+      +'<div style="display:flex;gap:4px"><button class="pl-tog'+(on?' on':'')+'" onclick="plToggleTeam('+i+')">'+(on?'Team':'—')+'</button>'
+      +(on?"<button class='pl-tog sm' onclick='plFlipTeamTime("+i+")'>"+(d.teamTime[i]==='am'?'AM':'PM')+"</button>":'')+'</div>'
+      +seg(d.gymTime[i]||'',[['am','AM'],['pm','PM'],['','None']],function(v){return "plGym("+i+",'"+v+"'===''?null:'"+v+"')"});
+  });
+  h+='</div>';
+  if(onProg){
+    h+='<span class="pf-lbl">Your week</span><div class="pl-week">';
+    days.forEach(function(items,i){
+      var gt=d.gymTime[i],isTeam=d.team.indexOf(i)>=0,chips=[];
+      items.forEach(function(k){
+        if(k==='team'){chips.push('<span class="pl-chip team">Team '+(d.teamTime[i]==='am'?'AM':'PM')+'</span>');return;}
+        var bad=issBy[k]&&issBy[k].some(function(x){return x.hard}),warn=issBy[k]&&!bad;
+        var lbl=HW_SHORT[k]+(PL_GYM[k]&&gt?' '+gt.toUpperCase():'');
+        chips.push("<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+(bad?' bad':warn?' warn':'')+"' onclick=\"event.stopPropagation();plPick('"+k+"')\">"+lbl+"</button>");
+      });
+      var target=plSel&&plSel!==null;
+      h+="<div class='pl-row"+(target?' tgt':'')+(target&&sug[plSel]===i?' sug':'')+"'"+(target?" onclick=\"plMove('"+plSel+"',"+i+")\"":'')+"><span class='pl-dn'>"+WK_DAYS[i]+"</span><div class='pl-chips'>"
+        +(chips.length?chips.join(''):'<span class="pl-rest">Rest</span>')
+        +(target&&sug[plSel]===i&&p[plSel]!==i?'<span class="pl-sugtag">Suggested</span>':'')+'</div></div>';
+    });
+    var unplaced=PL_MOVABLE.filter(function(k){return p[k]<0});
+    if(unplaced.length)h+='<div class="pl-un">Not placed: '+unplaced.map(function(k){return "<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+"' onclick=\"plPick('"+k+"')\">"+HW_SHORT[k]+"</button>"}).join('')+'</div>';
+    h+='</div>';
+    if(plSel)h+='<div class="ci-msg" style="text-align:left">Tap a day to move '+WK_ITEMS[plSel]+'. '+(p[plSel]>=0?"<button class='pl-link' onclick=\"plMove('"+plSel+"',-1)\">Take it out this week</button>":'')+'</div>';
+    if(iss.length)h+='<div class="pl-iss">'+iss.map(function(x){return '<div class="'+(x.hard?'bad':'warn')+'">'+(x.hard?'⚠ ':'· ')+x.msg+'</div>'}).join('')+'<div style="margin-top:4px;color:var(--t3)">You can still save it. These are guides, not rules you have to follow.</div></div>';
+    var same=PL_MOVABLE.every(function(k){return p[k]===sug[k]});
+    if(!same)h+="<button class='pl-link' style='margin-top:8px' onclick='plReset()'>Use the suggested week</button>";
+  }
+  h+='<div class="pf-acts"><button class="pf-skip" onclick="closeWeekSheet(true)">Cancel</button><button class="pf-save" onclick="savePlanner()">Save my week</button></div>';
+  s.innerHTML=h;
+}
+async function savePlanner(){
+  var d=plDraft;if(!d)return;
+  var days=plBuild(d.team,d.p),gymDays=d.gymTime.filter(Boolean);
+  var maj=gymDays.filter(function(x){return x==='pm'}).length>gymDays.length/2?'pm':'am';
+  weekTpl={v:2,team:d.team.slice(),teamTime:Object.assign({},d.teamTime),gymTime:d.gymTime.slice(),gym:maj,days:days};
+  closeWeekSheet(false);renderHomeV2();
+  var r=await saveKv('week_template',weekTpl);
+  showSave(r&&r.error?'error':'saved',r&&r.error?'Week not saved. Try again':'Week saved ✓');
 }
 
 // ── Today's jobs ──
@@ -4567,7 +4720,7 @@ function renderHomeV2(){
     if(!topThisWeek)jobs.push({note:true,t:'Top speed: get 3 flys in during the warm-up',sub:'No top speed exposure logged yet this week'});
   }
   // display order: F&C, then gym (morning, or straight after the run), team training, then evening gym
-  var gymLate=weekTpl&&weekTpl.gym==='pm'&&!hasFc;
+  var gymLate=plGymTime(dow)==='pm'&&!hasFc;
   var ordered=items.filter(function(k){return k==='fcs'||k==='fca'})
     .concat(gymLate?[]:items.filter(function(k){return /^(fbp|lbp|lbs|gd2)$/.test(k)}))
     .concat(items.filter(function(k){return k==='team'}))
@@ -4580,9 +4733,9 @@ function renderHomeV2(){
     else if(k==='tourn'){var gl=todaySess.filter(function(s){return s.type==='game'}).length,ti=tournInfo();
       jobs.push({t:'Tournament: '+ciEsc(ti?ti.name:'game day'),sub:gl?gl+' game'+(gl>1?'s':'')+' logged':'Log each game as you go',done:false,act:'Log game',actFn:"logGameFor('"+iso+"')"});}
     else if(k==='team'){var tlog=todaySess.some(function(s){return !isFcLabel(s.label)}),tdone=tlog||!!gymDone[iso+':team'];
-      jobs.push({t:'Team training tonight',sub:tlog?'Logged':tdone?'Done. Log it to count the load':'Log it when you\'re done',done:tdone,manual:tlog?null:"toggleGymDone('"+iso+"','team')",act:tlog?null:'Log',actAlways:!tlog,actFn:"logTrainingFor('"+iso+"')"});}
+      jobs.push({t:plTeamTime(dow)==='am'?'Team training this morning':'Team training tonight',sub:tlog?'Logged':tdone?'Done. Log it to count the load':'Log it when you\'re done',done:tdone,manual:tlog?null:"toggleGymDone('"+iso+"','team')",act:tlog?null:'Log',actAlways:!tlog,actFn:"logTrainingFor('"+iso+"')"});}
     else{var gk=iso+':'+k,gd=!!gymDone[gk];
-      jobs.push({t:WK_ITEMS[k]+(gymOptional(k)?' <span class="hj-opt">Optional</span>':''),sub:(k==='gd2'?'Activation only. Protect the legs':hasFc?'After your run':(weekTpl&&weekTpl.gym==='pm'?'Evening':'Morning'))+' · in TeamBuildr',done:gd,manual:"toggleGymDone('"+iso+"','"+k+"')",act:'Open',href:'https://app.teambuildr.com/'});}
+      jobs.push({t:WK_ITEMS[k]+(gymOptional(k)?' <span class="hj-opt">Optional</span>':''),sub:(k==='gd2'?'Activation only. Protect the legs':hasFc?'After your run':(plGymTime(dow)==='pm'?'Evening':'Morning'))+' · in TeamBuildr',done:gd,manual:"toggleGymDone('"+iso+"','"+k+"')",act:'Open',href:'https://app.teambuildr.com/'});}
   });
   var rp0=recoveryPlan();
   if(rp0&&rp0.iso===iso)jobs.push({t:'Recovery: '+ciEsc(rp0.txt),sub:'Because you checked in '+({fatigued:'fatigued',sore:'sore',both:'fatigued and sore'})[rp0.feeling],done:rp0.done,manual:"toggleGymDone('"+iso+"','rec')"});
@@ -4665,7 +4818,7 @@ function renderWeekGlance(){
     h+='<div class="hw-row'+(isToday?' today':'')+(past?' past':'')+'">'+dayCell+'<div class="hw-pills">'+pills.join('')+'</div></div>';
   }
   h+='</div><div class="ci-msg" style="text-align:left;margin-top:6px">Tap a gym, team or recovery session to tick it off. Tap a day to change it.</div>';
-  return '<div class="hw-head"><span class="hw-t">This week</span><span class="hw-c">'+done+' of '+planned+' done</span></div>'+h;
+  return '<div class="hw-head"><span class="hw-t">This week</span><span class="hw-c">'+done+' of '+planned+' done'+(plannerV2On()?' · <button class="pl-link" onclick="openPlanner()">Plan</button>':'')+'</span></div>'+h;
 }
 function setHomeMode(m){try{localStorage.setItem('ft-home',m)}catch(e){}applyHomeMode();if(m==='new')maybePromptWeek();}
 var _classicOrder=null;
