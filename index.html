@@ -4420,7 +4420,29 @@ function isFcLabel(l){return /Speed Day|Acceleration Day/.test(l||'')}
 function fcSessionFor(k){var p=dbspProgram()[myFcPhase()];return p?p[k==='fcs'?'speed':'accel']:null}
 function toggleGymDone(iso,k){var key=iso+':'+k;if(gymDone[key])delete gymDone[key];else gymDone[key]=1;
   var cut=new Date();cut.setDate(cut.getDate()-21);var ci=hv2Iso(cut);Object.keys(gymDone).forEach(function(x){if(x<ci)delete gymDone[x]});
-  saveKv('gym_done',gymDone);renderHomeV2();}
+  renderHomeV2();saveGymDone();}
+// Ticks save straight away; one retry, then a visible error so a failed save is never silent
+function saveGymDone(){
+  if(!currentUser||!SUPABASE_READY)return;
+  if(typeof showSave==='function')showSave('saving','Saving…');
+  var snap=JSON.stringify(gymDone);
+  function ok(r){return r&&!r.error}
+  return saveKv('gym_done',snap).then(function(r){return ok(r)?r:saveKv('gym_done',JSON.stringify(gymDone))})
+    .then(function(r){if(typeof showSave==='function')showSave(ok(r)?'saved':'error',ok(r)?'Saved ✓':'Tick not saved. Check your connection and try again');})
+    .catch(function(){if(typeof showSave==='function')showSave('error','Tick not saved. Check your connection and try again');});
+}
+// F&C tick on the home page: ticking logs the whole session in one press (same as Log session); unticking offers to delete that log
+function fcTickFromHome(iso,k){
+  var fat=fcWeekMatch(new Date(iso+'T12:00:00')).done[iso+':'+k];
+  if(fat){var re=k==='fcs'?/Speed Day/:/Acceleration Day/;
+    var hit=sessOn(fat).filter(function(s){return re.test(s.label||'')}).pop();
+    if(hit)removeSession(hit.id);return;}
+  var fs=fcSessionFor(k);if(!fs){openFcSession(k);return;}
+  var rows=dbspBuildLog(fs).filter(function(r){return !r.mas||r.on}).map(function(r){return{dk:r.dk,val1:r.val1,val2:r.val2}});
+  var ns=makeTraining(fs.label,rows,iso);
+  sessions.push(ns);renderAll();renderHomeV2();
+  saveSession(ns);
+}
 function openFcSession(k){dbspPhase=myFcPhase();dbspActiveSession=k==='fcs'?'speed':'accel';switchTab('sc',null);if(typeof renderDBSPBody==='function')renderDBSPBody();
   setTimeout(function(){var el=document.getElementById('dbsp-program-section');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},150);}
 function logFcFromHome(k){fabLogSession();setType('fc');fcPhase=myFcPhase();fcSess=k==='fcs'?'speed':'accel';renderFCForm();}
@@ -4434,7 +4456,7 @@ function jobRow(j){
   if(j.manual)tick='<button class="hj-tickbtn" aria-label="'+(j.done?'Mark not done':'Mark done')+'" onclick="'+j.manual+'">'+tick+'</button>';
   return '<div class="hj-row'+(j.done?' done':'')+(j.note?' note':'')+'">'+tick
     +'<div class="hj-txt"'+(j.tap?' onclick="'+j.tap+'" style="cursor:pointer"':'')+'><div class="hj-t">'+j.t+'</div>'+(j.sub?'<div class="hj-s">'+j.sub+'</div>':'')+'</div>'
-    +(j.act&&!j.done?(j.href?'<a class="hj-act" href="'+j.href+'" target="_blank" rel="noopener">'+j.act+'</a>':'<button class="hj-act" onclick="'+j.actFn+'">'+j.act+'</button>'):'')+'</div>';
+    +(j.act&&(!j.done||j.actAlways)?(j.href?'<a class="hj-act" href="'+j.href+'" target="_blank" rel="noopener">'+j.act+'</a>':'<button class="hj-act" onclick="'+j.actFn+'">'+j.act+'</button>'):'')+'</div>';
 }
 function weekStatus(){
   var now=new Date(),ws=weekStart(now),we=weekEnd(now);
@@ -4496,11 +4518,11 @@ function renderHomeV2(){
   ordered.forEach(function(k){
     if(k==='fcs'||k==='fca'){var fat=fcWeekMatch(now).done[iso+':'+k],done=!!fat;
       var taper=!!taperWeekFor(now);
-      jobs.push({t:'F&amp;C: '+(k==='fcs'?'Speed Day':'Acceleration Day')+(taper?' (taper)':''),sub:(fat&&fat!==iso?'Done '+WK_DAYS_LONG[hv2Dow(new Date(fat+'T12:00:00'))]+'. Nice work':taper?'2–3 build-ups + 4 box drills. Own short session or at the start of team training':'Phase '+myFcPhase().slice(1))+(items.some(function(x){return x==='fbp'||x==='lbp'||x==='lbs'})?' · do this first':''),done:done,tap:"openFcSession('"+k+"')",act:'Open',actFn:"openFcSession('"+k+"')"});}
+      jobs.push({t:'F&amp;C: '+(k==='fcs'?'Speed Day':'Acceleration Day')+(taper?' (taper)':''),sub:(fat&&fat!==iso?'Done '+WK_DAYS_LONG[hv2Dow(new Date(fat+'T12:00:00'))]+'. Nice work':taper?'2–3 build-ups + 4 box drills. Own short session or at the start of team training':'Phase '+myFcPhase().slice(1))+(items.some(function(x){return x==='fbp'||x==='lbp'||x==='lbs'})?' · do this first':''),done:done,manual:"fcTickFromHome('"+iso+"','"+k+"')",tap:"openFcSession('"+k+"')",act:'Open',actFn:"openFcSession('"+k+"')"});}
     else if(k==='tourn'){var gl=todaySess.filter(function(s){return s.type==='game'}).length,ti=tournInfo();
       jobs.push({t:'Tournament: '+ciEsc(ti?ti.name:'game day'),sub:gl?gl+' game'+(gl>1?'s':'')+' logged':'Log each game as you go',done:false,act:'Log game',actFn:"logGameFor('"+iso+"')"});}
-    else if(k==='team'){var tdone=todaySess.some(function(s){return !isFcLabel(s.label)});
-      jobs.push({t:'Team training tonight',sub:tdone?'Logged':'Log it when you\'re done',done:tdone,act:'Log',actFn:"logTrainingFor('"+iso+"')"});}
+    else if(k==='team'){var tlog=todaySess.some(function(s){return !isFcLabel(s.label)}),tdone=tlog||!!gymDone[iso+':team'];
+      jobs.push({t:'Team training tonight',sub:tlog?'Logged':tdone?'Done. Log it to count the load':'Log it when you\'re done',done:tdone,manual:tlog?null:"toggleGymDone('"+iso+"','team')",act:tlog?null:'Log',actAlways:!tlog,actFn:"logTrainingFor('"+iso+"')"});}
     else{var gk=iso+':'+k,gd=!!gymDone[gk];
       jobs.push({t:WK_ITEMS[k]+(gymOptional(k)?' <span class="hj-opt">Optional</span>':''),sub:(k==='gd2'?'Activation only. Protect the legs':hasFc?'After your run':(weekTpl&&weekTpl.gym==='pm'?'Evening':'Morning'))+' · in TeamBuildr',done:gd,manual:"toggleGymDone('"+iso+"','"+k+"')",act:'Open',href:'https://app.teambuildr.com/'});}
   });
@@ -4537,7 +4559,7 @@ function fcWeekMatch(anyDate){
 function itemDone(k,iso){
   if(k==='fcs'||k==='fca')return !!fcWeekMatch(new Date(iso+'T12:00:00')).done[iso+':'+k];
   var ss=sessOn(iso);
-  if(k==='team')return ss.some(function(s){return !isFcLabel(s.label)});
+  if(k==='team')return ss.some(function(s){return !isFcLabel(s.label)})||!!gymDone[iso+':team'];
   if(k==='tourn')return ss.some(function(s){return s.type==='game'});
   return !!gymDone[iso+':'+k];
 }
@@ -4567,7 +4589,7 @@ function renderWeekGlance(){
       if(!opt||ok)planned++;if(ok)done++; // optional gym only counts once it's done
       var cls=ok?'done':'todo',lbl=(ok?'✓ ':'○ ')+HW_SHORT[k]+(opt?' (optional)':'')+note;
       if(opt&&!ok)cls+=' opt';
-      if(/^(fbp|lbp|lbs|gd2)$/.test(k)&&!future)return '<button class="hw-pill '+cls+'" onclick="hwGymTap(\''+iso+'\',\''+k+'\',event)" aria-label="'+(ok?'Untick ':'Tick ')+WK_ITEMS[k]+'">'+lbl+'</button>';
+      if((/^(fbp|lbp|lbs|gd2)$/.test(k)||(k==='team'&&!sessOn(iso).some(function(s){return !isFcLabel(s.label)})))&&!future)return '<button class="hw-pill '+cls+'" onclick="hwGymTap(\''+iso+'\',\''+k+'\',event)" aria-label="'+(ok?'Untick ':'Tick ')+WK_ITEMS[k]+'">'+lbl+'</button>';
       return '<span class="hw-pill '+cls+'">'+lbl+'</span>';
     });
     // logged sessions that weren't in the plan (games, extra sessions); F&C already counted elsewhere in the week is not extra
@@ -4584,7 +4606,7 @@ function renderWeekGlance(){
     if(!past)dayCell='<button class="hw-daybtn" onclick="openWeekSheet(\''+iso+'\')" aria-label="Change '+WK_DAYS_LONG[i]+'">'+dayCell+'</button>';
     h+='<div class="hw-row'+(isToday?' today':'')+(past?' past':'')+'">'+dayCell+'<div class="hw-pills">'+pills.join('')+'</div></div>';
   }
-  h+='</div><div class="ci-msg" style="text-align:left;margin-top:6px">Tap a gym or recovery session to tick it off. Tap a day to change it.</div>';
+  h+='</div><div class="ci-msg" style="text-align:left;margin-top:6px">Tap a gym, team or recovery session to tick it off. Tap a day to change it.</div>';
   return '<div class="hw-head"><span class="hw-t">This week</span><span class="hw-c">'+done+' of '+planned+' done</span></div>'+h;
 }
 function setHomeMode(m){try{localStorage.setItem('ft-home',m)}catch(e){}applyHomeMode();if(m==='new')maybePromptWeek();}
