@@ -407,7 +407,22 @@ function blockPos(c){
   return{txt:'Week '+wk+(len?' of '+len:''),end:end};
 }
 
-// ── Load (same EWMA as Frisbee Track's Sport Sci tab, on HSR) ──
+// ── Load (same EWMA as Frisbee Track's Sport Sci tab) ──
+// New players get no ratio (and so no spike / low flags) until their first log is 21+ days old and logs fall in 3+ weeks.
+// EWMA runs from the first log (max 90 days) seeded with the average daily load of the first 14 days, not from zero.
+var ACWR_MIN_DAYS=21,ACWR_MIN_WEEKS=3;
+function acwr(pts,t){ // pts: [{d:Date,v:number}]
+  var first=null,wks={};
+  pts.forEach(function(p){if(!p.d||p.d>t)return;if(!first||p.d<first)first=p.d;var w=new Date(p.d);w.setDate(p.d.getDate()-((p.d.getDay()+6)%7));wks[w.toDateString()]=1});
+  if(!first)return{ratio:null,baseline:false};
+  var age=Math.round((t-first)/86400000),weeks=Object.keys(wks).length;
+  if(age<ACWR_MIN_DAYS||weeks<ACWR_MIN_WEEKS)return{ratio:null,baseline:true,age:age,weeks:weeks};
+  var n=Math.min(age+1,90),start=new Date(t);start.setDate(t.getDate()-(n-1));var daily=new Array(n).fill(0);
+  pts.forEach(function(p){if(!p.d)return;var i=Math.round((p.d-start)/86400000);if(i>=0&&i<n)daily[i]+=p.v});
+  var m=Math.min(14,n),seed=0;for(var i=0;i<m;i++)seed+=daily[i];seed/=m;
+  var a=seed,c=seed;daily.forEach(function(v){a=v*(2/8)+a*(6/8);c=v*(2/29)+c*(27/29)});
+  return{ratio:c>0?a/c:null,baseline:false};
+}
 function calcLoad(rows){
   var t=today(),start=new Date(t);start.setDate(t.getDate()-41);
   var daily=new Array(42).fill(0),wk={hsr:0,n:0},last=null;
@@ -418,12 +433,11 @@ function calcLoad(rows){
     if(i>=0&&i<42)daily[i]+=(+s.hsr||0);
     if(i>=35&&i<42){wk.hsr+=(+s.hsr||0);wk.n++;}
   });
-  var a=0,c=0,la=2/8,lc=2/29;
-  daily.forEach(function(v){a=v*la+a*(1-la);c=v*lc+c*(1-lc)});
-  return{wk:wk,ratio:c>0?a/c:null,last:last};
+  var A=acwr(rows.map(function(r){var s=r.data||{};return{d:parseD(s.date),v:+s.hsr||0}}),t);
+  return{wk:wk,ratio:A.ratio,baseline:A.baseline,last:last};
 }
 function zone(r){
-  if(r===null||!isFinite(r))return{cls:'muted',l:'Not enough data'};
+  if(r===null||!isFinite(r))return{cls:'muted',l:'Building baseline'};
   if(r<0.8)return{cls:'amber',l:'Low load'};if(r<0.9)return{cls:'',l:'Taper/recovery'};
   if(r<=1.1)return{cls:'green',l:'Sweet spot'};if(r<=1.3)return{cls:'',l:'Build'};
   if(r<=1.5)return{cls:'amber',l:'High load'};return{cls:'red',l:'Spike'};
@@ -595,10 +609,8 @@ function ftAnalyse(c){
   for(var i=5;i>=0;i--)weeks.push(weekAt(i));
   var cur=weeks[5],last=S[0]||null,ago=last?Math.round((t-last.d)/86400000):null;
   // EWMA acute:chronic on HSR and VHSR (same constants as the app)
-  function ewma(k){var start=new Date(t);start.setDate(t.getDate()-41);var daily=new Array(42).fill(0);
-    S.forEach(function(x){var i=Math.round((x.d-start)/86400000);if(i>=0&&i<42)daily[i]+=x[k]});
-    var a=0,ch=0;daily.forEach(function(v){a=v*(2/8)+a*(6/8);ch=v*(2/29)+ch*(27/29)});return ch>0?a/ch:null}
-  var rH=ewma('hsr'),rV=ewma('vhsr');
+  function ewma(k){return acwr(S.map(function(x){return{d:x.d,v:x[k]}}),t)}
+  var aH=ewma('hsr'),rH=aH.ratio,rV=ewma('vhsr').ratio,baseline=aH.baseline;
   var lastTop=S.filter(function(x){return x.vhsr>=50})[0],topAgo=lastTop?Math.round((t-lastTop.d)/86400000):null;
   var dow=(t.getDay()+6)%7,flags=[];
   // ── Daily check-ins ──
@@ -625,8 +637,9 @@ function ftAnalyse(c){
     if(cur.band==='low'&&cur.tot.hsr>cur.tg.hsr)flags.push({cls:'amber',t:'Over HSR target in a '+(tourn&&Math.ceil((parseD(tourn.date)-wkStart(t))/(7*86400000))<=1?'taper':'low')+' week'});
     else if(dow>=3&&cur.band!=='low'&&cur.tot.hsr<cur.tg.hsr*0.4)flags.push({cls:'amber',t:'HSR well behind for the week ('+Math.round(cur.tot.hsr/cur.tg.hsr*100)+'%)'});
   }
+  if(!flags.length&&baseline)flags.push({cls:'ok',t:'New: building a load baseline. Ratio shows after 3 weeks of logs'});
   if(!flags.length)flags.push({cls:'ok',t:'On track. Nothing to flag.'});
-  return{weekAt:weekAt,C:C,lastCi:lastCi,ciAgo:ciAgo,activeNig:activeNig,ctx:ctx,tourn:tourn,weeks:weeks,cur:cur,S:S,last:last,ago:ago,rH:rH,rV:rV,flags:flags,dow:dow};
+  return{baseline:baseline,weekAt:weekAt,C:C,lastCi:lastCi,ciAgo:ciAgo,activeNig:activeNig,ctx:ctx,tourn:tourn,weeks:weeks,cur:cur,S:S,last:last,ago:ago,rH:rH,rV:rV,flags:flags,dow:dow};
 }
 function ciSection(a){
   var h='<div class="ft-sec"><span>Daily check-ins · last 14 days</span><span>'+(a.lastCi?(a.ciAgo===0?'today':a.ciAgo+'d ago'):'none yet')+'</span></div>';
