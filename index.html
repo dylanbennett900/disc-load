@@ -3573,39 +3573,42 @@ function ssBuildDailySeries(metricKey,daysBack){
   return{daily:daily,firstDay:start,weeksOfData:weeksOfData};
 }
 
-// EWMA chronic load. Williams et al. (2017) use lambda based on time constant N=28d:
-//   lambdaA = 2/(N+1)  with N=7  for acute  → 0.25
-//   lambdaC = 2/(N+1)  with N=28 for chronic → ~0.069
-// Returns {acute, chronic, ratio, weeksOfData}
+// EWMA acute:chronic (lambda 2/(N+1): N=7 acute, N=28 chronic).
+// New players: a ratio needs a baseline, so nothing is rated until the first log is 21+ days old AND logs fall in 3+ different weeks.
+// The EWMA starts at the player's first log (up to 90 days back) seeded with their average daily load over the first 14 days,
+// instead of starting from zero, which made every new player read as a spike (one session alone = ratio ~3.6).
+var ACWR_MIN_DAYS=21,ACWR_MIN_WEEKS=3;
+function ssDailyFromFirst(metricKey){
+  var today=new Date();today.setHours(0,0,0,0);var first=null,wks={};
+  sessions.forEach(function(x){if(!x.date)return;var d=new Date(x.date+'T00:00:00');if(d>today)return;
+    if(!first||d<first)first=d;var w=new Date(d);w.setDate(d.getDate()-((d.getDay()+6)%7));wks[w.toDateString()]=1;});
+  if(!first)return{daily:[],age:0,weeks:0,ready:false};
+  var age=Math.round((today-first)/86400000),n=Math.min(age+1,90),start=new Date(today);start.setDate(today.getDate()-(n-1));
+  var daily=new Array(n).fill(0);
+  sessions.forEach(function(x){if(!x.date)return;var d=new Date(x.date+'T00:00:00');var k=Math.round((d-start)/86400000);if(k>=0&&k<n)daily[k]+=(x[metricKey]||0);});
+  var weeks=Object.keys(wks).length;
+  return{daily:daily,age:age,weeks:weeks,ready:age>=ACWR_MIN_DAYS&&weeks>=ACWR_MIN_WEEKS};
+}
+function ssRunEWMA(daily){
+  var la=2/(7+1),lc=2/(28+1),m=Math.min(14,daily.length),seed=0;
+  for(var i=0;i<m;i++)seed+=daily[i];seed=m?seed/m:0;
+  var a=seed,c=seed,A=[],C=[];
+  daily.forEach(function(v){a=v*la+a*(1-la);c=v*lc+c*(1-lc);A.push(a*7);C.push(c*7)});
+  return{A:A,C:C};
+}
+// Returns {acute, chronic, ratio, ready, age, weeksOfData, daysToGo}
 function ssCalcEWMA(metricKey){
-  var s=ssBuildDailySeries(metricKey,42);
-  var lambdaA=2/(7+1);   // 0.25
-  var lambdaC=2/(28+1);  // ~0.0689655
-  var ewmaA=0,ewmaC=0;
-  for(var i=0;i<s.daily.length;i++){
-    var v=s.daily[i];
-    ewmaA=v*lambdaA+ewmaA*(1-lambdaA);
-    ewmaC=v*lambdaC+ewmaC*(1-lambdaC);
-  }
-  // Convert daily EWMA to weekly-equivalent load (multiply by 7) — easier to read
-  var weeklyAcute=ewmaA*7;
-  var weeklyChronic=ewmaC*7;
-  var ratio=weeklyChronic>0?weeklyAcute/weeklyChronic:0;
-  return{acute:weeklyAcute,chronic:weeklyChronic,ratio:ratio,weeksOfData:s.weeksOfData,daily:s.daily};
+  var s=ssDailyFromFirst(metricKey),r=ssRunEWMA(s.daily);
+  var acute=r.A.length?r.A[r.A.length-1]:0,chronic=r.C.length?r.C[r.C.length-1]:0;
+  return{acute:acute,chronic:chronic,ratio:s.ready&&chronic>0?acute/chronic:0,ready:s.ready&&chronic>0,age:s.age,weeksOfData:s.weeks,
+    daysToGo:Math.max(0,ACWR_MIN_DAYS-s.age),weeksToGo:Math.max(0,ACWR_MIN_WEEKS-s.weeks)};
 }
 
-// Build 6-week (42-day) acute & chronic series, sampled weekly for chart
+// 6-week acute & chronic series, sampled weekly for the chart (same seeded EWMA)
 function ssBuildWeeklySeries(metricKey){
-  var s=ssBuildDailySeries(metricKey,42);
-  var lambdaA=2/(7+1),lambdaC=2/(28+1);
-  var ewmaA=0,ewmaC=0,acuteWk=[],chronicWk=[];
-  for(var i=0;i<s.daily.length;i++){
-    var v=s.daily[i];
-    ewmaA=v*lambdaA+ewmaA*(1-lambdaA);
-    ewmaC=v*lambdaC+ewmaC*(1-lambdaC);
-    // Sample every 7 days (end of each week)
-    if((i+1)%7===0){acuteWk.push(ewmaA*7);chronicWk.push(ewmaC*7);}
-  }
+  var r=ssRunEWMA(ssDailyFromFirst(metricKey).daily),pad=Math.max(0,42-r.A.length);
+  var A=new Array(pad).fill(0).concat(r.A.slice(-42)),C=new Array(pad).fill(0).concat(r.C.slice(-42)),acuteWk=[],chronicWk=[];
+  for(var i=0;i<42;i++)if((i+1)%7===0){acuteWk.push(A[i]);chronicWk.push(C[i]);}
   return{acute:acuteWk,chronic:chronicWk};
 }
 
@@ -3637,7 +3640,7 @@ function renderSportScience(){
   var anyHasFullData=false;
   SS_METRICS.forEach(function(m){
     var d=ssCalcEWMA(m.key);
-    var hasData=d.weeksOfData>=2&&d.chronic>0;
+    var hasData=d.ready;
     if(hasData)anyHasFullData=true;
     var z=ssZone(d.ratio,hasData);
     tableRows+="<div class='ss-acr-row'>"
@@ -3649,7 +3652,7 @@ function renderSportScience(){
       +"</div>";
   });
 
-  var anyData=SS_METRICS.some(function(m){var d=ssCalcEWMA(m.key);return d.weeksOfData>=1&&d.chronic>0;});
+  var d0=ssCalcEWMA('hsr'),anyData=SS_METRICS.some(function(m){var d=ssCalcEWMA(m.key);return d.age>=0&&d.chronic>0;});
   // Building-baseline notice when there's data but not yet enough for a confident ratio
   var buildingBaseline=anyData&&!anyHasFullData;
 
@@ -3659,7 +3662,7 @@ function renderSportScience(){
     +"<div>Metric</div><div>Acute</div><div>Chronic</div><div>A:C</div><div>Zone</div>"
     +"</div>"
     +tableRows
-    +(buildingBaseline?"<div style='padding:10px 13px;background:rgba(2,132,199,0.05);border-top:1px solid var(--bd);font-size:10.5px;color:var(--t2);text-align:center'>📈 Building your baseline — log <b>2+ weeks</b> to unlock your A:C ratio.</div>":"")
+    +(buildingBaseline?"<div style='padding:10px 13px;background:rgba(2,132,199,0.05);border-top:1px solid var(--bd);font-size:10.5px;color:var(--t2);text-align:center'>📈 Building your baseline. Your A:C ratio unlocks after <b>3 weeks</b> of logging"+(d0.daysToGo||d0.weeksToGo?" ("+(d0.daysToGo?d0.daysToGo+" more day"+(d0.daysToGo===1?"":"s"):"")+(d0.daysToGo&&d0.weeksToGo?", ":"")+(d0.weeksToGo?"logs in "+d0.weeksToGo+" more week"+(d0.weeksToGo===1?"":"s"):"")+")":"")+". Until then there's nothing to compare against, so no zones.</div>":"")
     +"<div class='ss-acr-zonebar'>"
     +"<span><i style='background:#64748b'></i>Low Load &lt;0.8</span>"
     +"<span><i style='background:#7c3aed'></i>Taper/Recovery 0.8–0.9</span>"
@@ -4311,7 +4314,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='1 Dec 09:18';
+var FT_BUILD='1 Dec 09:20';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
