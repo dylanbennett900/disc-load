@@ -3859,6 +3859,32 @@ function renderRTRLogForm(){
   document.getElementById('rtr-log-rows').innerHTML=rows.map(function(r){return "<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px'>"+escHtml(r.txt)+"</div>"}).join('');
   document.getElementById('rtr-log-prev').innerHTML='Estimated load: <b>'+Math.round(t.dist)+'m</b> total · <b>'+Math.round(t.hsr)+'m</b> HSR · <b>'+Math.round(t.vhsr)+'m</b> VHSR · '+Math.round(t.dec)+' decels · ~'+Math.round(t.dur)+' min';
 }
+// F&C checklist: every drill can be unticked (didn't do it) and its reps/minutes changed. Used when logging and when editing a logged F&C session.
+function fcUnit(r){return /^(warmup|drilling)$/.test(r.dk)?'min':'reps'}
+function fcRowName(r){return /^(warmup|drilling)$/.test(r.dk)?r.txt.replace(/ · \d+ min$/,''):r.txt.replace(/ · \d+ reps$/,'')}
+function fcChecklistHtml(rows,pfx,cb){
+  var inp='padding:5px 6px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);color:var(--t);font-size:14px;font-weight:700;text-align:center';
+  return rows.map(function(r,i){
+    var on=r.mas?r.on!==false:r.on!==false;
+    return "<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap'>"
+      +"<label style='flex:1;min-width:140px;display:flex;gap:8px;align-items:center'><input type='checkbox' id='"+pfx+"on"+i+"' "+(on?'checked':'')+" onchange='"+cb+"' style='width:18px;height:18px;flex:0 0 auto;accent-color:var(--green)'>"+escHtml(fcRowName(r))+"</label>"
+      +"<input type='number' id='"+pfx+"v"+i+"' min='1' max='99' value='"+r.val1+"' oninput='"+cb+"' style='width:52px;"+inp+"'><span style='font-size:11px;color:var(--t3);min-width:26px'>"+fcUnit(r)+"</span>"
+      +(r.mas?"<input type='number' id='"+pfx+"d"+i+"' min='30' max='150' value='"+r.val2+"' oninput='"+cb+"' style='width:58px;"+inp+"'><span style='font-size:11px;color:var(--t3)'>m/rep</span>":"")
+      +"</div>";
+  }).join('')+"<div style='font-size:11px;color:var(--t3);margin-top:6px'>Untick anything you didn't do.</div>";
+}
+function fcChecklistRead(rows,pfx){
+  return rows.map(function(r,i){
+    var on=document.getElementById(pfx+'on'+i);if(on&&!on.checked)return null;
+    var v=document.getElementById(pfx+'v'+i),d=document.getElementById(pfx+'d'+i);
+    var v1=v?Math.max(1,Math.min(99,parseInt(v.value)||r.val1)):r.val1;
+    var v2=r.mas?(d?Math.max(30,Math.min(150,parseInt(d.value)||r.val2)):r.val2):r.val2;
+    var o={dk:r.dk,val1:v1,txt:fcRowName(r)};if(v2!==undefined)o.val2=v2;if(r.mas)o.mas=true;return o;
+  }).filter(Boolean);
+}
+function fcLoadText(rows){var t={dist:0,hsr:0,vhsr:0,dur:0};
+  rows.forEach(function(r){var l=drillLoad(r.dk,r.val1,r.val2);t.dist+=l.dist;t.hsr+=l.hsr;t.vhsr+=l.vhsr;t.dur+=l.durMin;});
+  return rows.length?'Estimated load: <b>'+Math.round(t.dist)+'m</b> total · <b>'+Math.round(t.hsr)+'m</b> HSR · <b>'+Math.round(t.vhsr)+'m</b> VHSR · ~'+Math.round(t.dur)+' min':'Nothing ticked';}
 function renderFCForm(){
   var prog=dbspProgram(),tk=dbspTeamKey(),isCoach=currentUser&&currentUser.id===COACH_UID;
   document.getElementById('fc-prog').innerHTML=isCoach
@@ -3869,24 +3895,11 @@ function renderFCForm(){
   var sess=prog[fcPhase]&&prog[fcPhase][fcSess];
   if(!sess){document.getElementById('fc-rows').innerHTML='';return;}
   _fcRows=dbspBuildLog(sess);
-  document.getElementById('fc-rows').innerHTML=_fcRows.map(function(r){
-    if(r.mas)return "<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap'><label style='flex:1;min-width:140px;display:flex;gap:8px;align-items:center'><input type='checkbox' id='fc-mas-on' "+(r.on?'checked':'')+" onchange='fcPreview()'>"+escHtml(r.txt)+" · "+r.val1+" reps</label>"
-      +"<input type='number' id='fc-mas-dist' min='30' max='150' value='"+r.val2+"' oninput='fcPreview()' style='width:70px;padding:6px 8px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);font-size:14px;font-weight:700;text-align:center'><span style='font-size:12px'>m per rep</span></div>";
-    return "<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px'>"+escHtml(r.txt)+"</div>";
-  }).join('');
+  document.getElementById('fc-rows').innerHTML=fcChecklistHtml(_fcRows,'fcl-','fcPreview()');
   fcPreview();
 }
-function fcRowsFinal(){
-  if(!_fcRows)return[];
-  var dEl=document.getElementById('fc-mas-dist');var dist=dEl?Math.max(30,Math.min(150,parseInt(dEl.value)||0)):0;
-  var on=document.getElementById('fc-mas-on');var masOn=on?on.checked:true;
-  return _fcRows.filter(function(r){return !r.mas||masOn}).map(function(r){return{dk:r.dk,val1:r.val1,val2:r.mas?(dist||r.val2):r.val2};});
-}
-function fcPreview(){
-  var el=document.getElementById('fc-prev');if(!el)return;var t={dist:0,hsr:0,vhsr:0,dur:0};
-  fcRowsFinal().forEach(function(r){var l=drillLoad(r.dk,r.val1,r.val2);t.dist+=l.dist;t.hsr+=l.hsr;t.vhsr+=l.vhsr;t.dur+=l.durMin;});
-  el.innerHTML='Estimated load: <b>'+Math.round(t.dist)+'m</b> total · <b>'+Math.round(t.hsr)+'m</b> HSR · <b>'+Math.round(t.vhsr)+'m</b> VHSR · ~'+Math.round(t.dur)+' min';
-}
+function fcRowsFinal(){return _fcRows?fcChecklistRead(_fcRows,'fcl-'):[];}
+function fcPreview(){var el=document.getElementById('fc-prev');if(el)el.innerHTML=fcLoadText(fcRowsFinal());}
 function drillInputHtml(dk){
   var t=getDrillType(dk);
   if(t==='points')return'<input type="number" class="di1" value="6" min="1" max="25" oninput="updatePreview()"><span class="dmin">pts</span>';
@@ -3948,7 +3961,7 @@ async function addSession(){
     rtrLogIdx=null;
   } else if(sType==="fc"){
     var fs=dbspProgram()[fcPhase]&&dbspProgram()[fcPhase][fcSess];var fr=fcRowsFinal();
-    if(!fs||!fr.length)return;
+    if(!fs)return;if(!fr.length){showSave('error','Tick at least one drill');return;}
     newSession=makeTraining(fs.label,fr,document.getElementById("fdate-fc").value);
   } else {
     var lbl2=document.getElementById("flabel-tr").value.trim();
@@ -3982,9 +3995,38 @@ async function confirmDelete(){
 
 // ── EDIT SESSION ──
 var _editId=null;
+// Editing a logged F&C session: the full program session as a checklist, ticked for what was logged
+var _editFcRows=null;
+function fcTemplateFor(label){
+  var progs=[dbspProgram()].concat(Object.keys(TEAM_PROGRAMS).map(function(k){return TEAM_PROGRAMS[k].sessions}));
+  for(var i=0;i<progs.length;i++)for(var ph in progs[i]){var P=progs[i][ph];
+    for(var t of ['speed','accel'])if(P&&P[t]&&P[t].label===label)return P[t];}
+  return null;
+}
+function fcEditRows(s){
+  var tpl=fcTemplateFor(s.label),stored=(s.drills||[]).slice(),used={};
+  var rows=(tpl?dbspBuildLog(tpl):[]).map(function(r){
+    var name=fcRowName(r),idx=stored.findIndex(function(d,i){return !used[i]&&d.dk===r.dk&&(!d.txt||d.txt===name)});
+    var o=Object.assign({},r);
+    if(idx>=0){used[idx]=1;o.on=true;o.val1=stored[idx].val1;if(stored[idx].val2!==undefined)o.val2=stored[idx].val2;}else o.on=false;
+    return o;});
+  stored.forEach(function(d,i){if(!used[i])rows.push({dk:d.dk,val1:d.val1,val2:d.val2,mas:!!d.mas,on:true,
+    txt:d.txt||((DRILLS[d.dk]&&DRILLS[d.dk].label)||d.dk)});});
+  return rows;
+}
 function editSession(id){
   var s=sessions.find(function(x){return x.id===id;});if(!s)return;
-  _editId=id;var ig=s.type==="game",html="";
+  _editId=id;var ig=s.type==="game",html="";_editFcRows=null;
+  if(!ig&&isFcLabel(s.label)){
+    _editFcRows=fcEditRows(s);
+    html="<div style='font-family:var(--display);font-size:16px;font-weight:800;margin-bottom:8px'>"+escHtml(s.label)+"</div>"
+      +"<div class='ff' style='margin-bottom:12px'><label>Date</label><input type='date' id='edit-date' value='"+(s.date||'')+"' style='width:100%;padding:8px 10px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);color:var(--t);font-size:13px'></div>"
+      +fcChecklistHtml(_editFcRows,'fce-','fcEditPreview()')
+      +"<div id='fce-prev' style='margin-top:10px;padding:9px 12px;border-radius:var(--radius-sm);background:var(--sf3);border:1px solid var(--bd2);font-size:11px;color:var(--t2)'></div>";
+    document.getElementById("edit-body").innerHTML=html;
+    document.getElementById("edit-modal").style.display="flex";
+    fcEditPreview();return;
+  }
   if(ig){
     html+="<div class='ff' style='margin-bottom:10px'><label>Label</label><input type='text' id='edit-label' value='"+escHtml(s.label||'')+"' style='width:100%;padding:8px 10px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);color:var(--t);font-size:13px'></div>"
       +"<div class='ff' style='margin-bottom:10px'><label>Date</label><input type='date' id='edit-date' value='"+(s.date||'')+"' style='width:100%;padding:8px 10px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);color:var(--t);font-size:13px'></div>"
@@ -4061,9 +4103,19 @@ function updateEditPreview(){
   prev.innerHTML="<b style='color:var(--t2)'>Total: </b>"+Math.round(tot.dur)+"min · Dist <b style='color:var(--cyan)'>"+tot.dist+"m</b> · HSR <b style='color:var(--green)'>"+tot.hsr+"m</b> · VHSR <b style='color:var(--amber)'>"+tot.vhsr+"m</b>";
 }
 function escHtml(s){return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
-function closeEdit(){_editId=null;document.getElementById("edit-modal").style.display="none";}
+function fcEditPreview(){var el=document.getElementById('fce-prev');if(el&&_editFcRows)el.innerHTML=fcLoadText(fcChecklistRead(_editFcRows,'fce-'));}
+function closeEdit(){_editFcRows=null;_editId=null;document.getElementById("edit-modal").style.display="none";}
 async function saveEdit(){
   var s=sessions.find(function(x){return x.id===_editId;});if(!s){closeEdit();return;}
+  if(_editFcRows){
+    var fr=fcChecklistRead(_editFcRows,'fce-');
+    if(!fr.length){var rid=s.id;closeEdit();removeSession(rid);return;} // nothing ticked = delete the log (asks first)
+    s.date=document.getElementById("edit-date").value||s.date;
+    s.drills=fr;
+    var ft={dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,acl:0,dur:0};
+    fr.forEach(function(d){var l=drillLoad(d.dk,d.val1,d.val2);ft.dist+=l.dist;ft.hsr+=l.hsr;ft.vhsr+=l.vhsr;ft.acc+=l.acc;ft.hacc+=l.hacc;ft.dec+=l.dec;ft.hdec+=l.hdec;ft.acl+=l.acl;ft.dur+=l.durMin;});
+    Object.assign(s,ft);
+  } else {
   s.label=document.getElementById("edit-label").value.trim()||s.label;
   s.date=document.getElementById("edit-date").value;
   if(s.type==="game"){
@@ -4085,7 +4137,8 @@ async function saveEdit(){
       Object.assign(s,tot);
     }
   }
-  closeEdit();renderAll();
+  }
+  closeEdit();renderAll();if(typeof renderHomeV2==='function')renderHomeV2();
   if(SUPABASE_READY&&currentUser&&s._dbId){
     showSave("saving","Saving…");
     var res=await sb.from("sessions").update({data:s,label:s.label}).eq("id",s._dbId);
@@ -4235,7 +4288,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='30 Nov 18:33';
+var FT_BUILD='30 Nov 19:47';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
@@ -4431,6 +4484,11 @@ function saveGymDone(){
     .then(function(r){if(typeof showSave==='function')showSave(ok(r)?'saved':'error',ok(r)?'Saved ✓':'Tick not saved. Check your connection and try again');})
     .catch(function(){if(typeof showSave==='function')showSave('error','Tick not saved. Check your connection and try again');});
 }
+function fcEditFromHome(iso,k){
+  var fat=fcWeekMatch(new Date(iso+'T12:00:00')).done[iso+':'+k];if(!fat)return;
+  var re=k==='fcs'?/Speed Day/:/Acceleration Day/,hit=sessOn(fat).filter(function(s){return re.test(s.label||'')}).pop();
+  if(hit)editSession(hit.id);
+}
 // F&C tick on the home page: ticking logs the whole session in one press (same as Log session); unticking offers to delete that log
 function fcTickFromHome(iso,k){
   var fat=fcWeekMatch(new Date(iso+'T12:00:00')).done[iso+':'+k];
@@ -4438,7 +4496,7 @@ function fcTickFromHome(iso,k){
     var hit=sessOn(fat).filter(function(s){return re.test(s.label||'')}).pop();
     if(hit)removeSession(hit.id);return;}
   var fs=fcSessionFor(k);if(!fs){openFcSession(k);return;}
-  var rows=dbspBuildLog(fs).filter(function(r){return !r.mas||r.on}).map(function(r){return{dk:r.dk,val1:r.val1,val2:r.val2}});
+  var rows=dbspBuildLog(fs).filter(function(r){return !r.mas||r.on}).map(function(r){var o={dk:r.dk,val1:r.val1,txt:fcRowName(r)};if(r.val2!==undefined)o.val2=r.val2;if(r.mas)o.mas=true;return o});
   var ns=makeTraining(fs.label,rows,iso);
   sessions.push(ns);renderAll();renderHomeV2();
   saveSession(ns);
@@ -4518,7 +4576,7 @@ function renderHomeV2(){
   ordered.forEach(function(k){
     if(k==='fcs'||k==='fca'){var fat=fcWeekMatch(now).done[iso+':'+k],done=!!fat;
       var taper=!!taperWeekFor(now);
-      jobs.push({t:'F&amp;C: '+(k==='fcs'?'Speed Day':'Acceleration Day')+(taper?' (taper)':''),sub:(fat&&fat!==iso?'Done '+WK_DAYS_LONG[hv2Dow(new Date(fat+'T12:00:00'))]+'. Nice work':taper?'2–3 build-ups + 4 box drills. Own short session or at the start of team training':'Phase '+myFcPhase().slice(1))+(items.some(function(x){return x==='fbp'||x==='lbp'||x==='lbs'})?' · do this first':''),done:done,manual:"fcTickFromHome('"+iso+"','"+k+"')",tap:"openFcSession('"+k+"')",act:'Open',actFn:"openFcSession('"+k+"')"});}
+      jobs.push({t:'F&amp;C: '+(k==='fcs'?'Speed Day':'Acceleration Day')+(taper?' (taper)':''),sub:(fat&&fat!==iso?'Done '+WK_DAYS_LONG[hv2Dow(new Date(fat+'T12:00:00'))]+'. Nice work':taper?'2–3 build-ups + 4 box drills. Own short session or at the start of team training':'Phase '+myFcPhase().slice(1))+(items.some(function(x){return x==='fbp'||x==='lbp'||x==='lbs'})?' · do this first':''),done:done,manual:"fcTickFromHome('"+iso+"','"+k+"')",tap:"openFcSession('"+k+"')",act:done?'Edit':'Open',actAlways:done,actFn:done?"fcEditFromHome('"+iso+"','"+k+"')":"openFcSession('"+k+"')"});}
     else if(k==='tourn'){var gl=todaySess.filter(function(s){return s.type==='game'}).length,ti=tournInfo();
       jobs.push({t:'Tournament: '+ciEsc(ti?ti.name:'game day'),sub:gl?gl+' game'+(gl>1?'s':'')+' logged':'Log each game as you go',done:false,act:'Log game',actFn:"logGameFor('"+iso+"')"});}
     else if(k==='team'){var tlog=todaySess.some(function(s){return !isFcLabel(s.label)}),tdone=tlog||!!gymDone[iso+':team'];
@@ -5333,12 +5391,7 @@ function dbspLogSession(){
     +"<div style='font-size:12px;color:var(--t3);margin-bottom:12px'>Adds the whole session to your log in one go.</div>"
     +"<div class='ff' style='margin-bottom:12px'><label>Date</label><input type='date' id='dbsp-log-date' value='"+iso+"' style='width:100%;padding:8px 10px;border-radius:7px;border:1.5px solid var(--bd2);background:var(--sf2);color:var(--t);font-size:13px'></div>"
     +"<div style='font-size:9px;color:var(--t3);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px;font-weight:700'>What gets logged</div>";
-  _dbspLogRows.forEach(function(r,i){
-    if(r.mas){
-      h+="<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap'><label style='flex:1;min-width:140px;display:flex;gap:8px;align-items:center'><input type='checkbox' id='dbsp-mas-on' "+(r.on?'checked':'')+" onchange='dbspLogPreview()' style='width:18px;height:18px;accent-color:var(--green)'>"+escHtml(r.txt)+" · "+r.val1+" reps at</label>"
-        +"<input type='number' id='dbsp-mas-dist' min='30' max='150' value='"+r.val2+"' oninput='dbspLogPreview()' style='width:70px;padding:6px 8px;border-radius:7px;border:1.5px solid var(--green);background:var(--sf2);font-size:14px;font-weight:700;text-align:center'><span>m per rep</span></div>";
-    } else h+="<div style='padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px'>"+escHtml(r.txt)+"</div>";
-  });
+  h+=fcChecklistHtml(_dbspLogRows,'dbl-','dbspLogPreview()');
   h+="<div id='dbsp-log-prev' style='margin-top:10px;padding:9px 12px;border-radius:var(--radius-sm);background:var(--sf3);border:1px solid var(--bd2);font-size:11px;color:var(--t2)'></div>"
     +"<div style='display:flex;gap:8px;justify-content:flex-end;margin-top:14px'>"
     +"<button onclick='closeDBSPLog()' style='padding:9px 16px;border-radius:8px;border:1.5px solid var(--bd2);background:transparent;color:var(--t2);font-weight:700'>Cancel</button>"
@@ -5350,23 +5403,14 @@ function dbspLogSession(){
   m.innerHTML="<div style='background:#fff;width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))'>"+h+"</div>";
   m.style.display='flex';dbspLogPreview();
 }
-function dbspLogRowsFinal(){
-  var dEl=document.getElementById('dbsp-mas-dist');var dist=dEl?Math.max(30,Math.min(150,parseInt(dEl.value)||0)):0;
-  var on=document.getElementById('dbsp-mas-on');var masOn=on?on.checked:true;
-  return _dbspLogRows.filter(function(r){return !r.mas||masOn}).map(function(r){return{dk:r.dk,val1:r.val1,val2:r.mas?(dist||r.val2):r.val2};});
-}
-function dbspLogPreview(){
-  var el=document.getElementById('dbsp-log-prev');if(!el||!_dbspLogRows)return;
-  var t={dist:0,hsr:0,vhsr:0,dur:0};
-  dbspLogRowsFinal().forEach(function(r){var l=drillLoad(r.dk,r.val1,r.val2);t.dist+=l.dist;t.hsr+=l.hsr;t.vhsr+=l.vhsr;t.dur+=l.durMin;});
-  el.innerHTML='Estimated load: <b>'+Math.round(t.dist)+'m</b> total · <b>'+Math.round(t.hsr)+'m</b> HSR · <b>'+Math.round(t.vhsr)+'m</b> VHSR · ~'+Math.round(t.dur)+' min';
-}
+function dbspLogRowsFinal(){return _dbspLogRows?fcChecklistRead(_dbspLogRows,'dbl-'):[];}
+function dbspLogPreview(){var el=document.getElementById('dbsp-log-prev');if(el&&_dbspLogRows)el.innerHTML=fcLoadText(dbspLogRowsFinal());}
 function closeDBSPLog(){var m=document.getElementById('dbsp-log-modal');if(m)m.style.display='none';_dbspLogRows=null;}
 async function confirmDBSPLog(){
   if(!_dbspLogRows)return;
   var s=dbspProgram()[dbspPhase][dbspActiveSession];
   var date=(document.getElementById('dbsp-log-date')||{}).value||'';
-  var rows=dbspLogRowsFinal();
+  var rows=dbspLogRowsFinal();if(!rows.length){showSave('error','Tick at least one drill');return;}
   var newSession=makeTraining(s.label,rows,date);
   sessions.push(newSession);closeDBSPLog();renderAll();
   if(typeof showSave==='function')showSave('saved','Session logged ✓');
