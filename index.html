@@ -4500,7 +4500,7 @@ function maybePromptWeek(){
 // ── Week planner v2 (testing on the coach account first, Dec 2026) ──
 // Player sets team days (+ AM/PM) and when they can gym each day (AM / PM / not that day).
 // The app suggests where F&C and gym go using the week rules; the player can move anything, with a heads-up when a rule is broken.
-function plannerV2On(){return !!(currentUser&&currentUser.id===COACH_UID)}
+function plannerV2On(){return !!currentUser} // live for everyone from 1 Dec 2026
 var PL_MOVABLE=['fcs','fca','fbp','lbp','lbs'];
 var PL_RUN={fcs:1,fca:1},PL_GYM={fbp:1,lbp:1,lbs:1,gd2:1};
 function plDefaults(){return{team:[1,3],teamTime:{1:'pm',3:'pm'},gymTime:['am','am','am','am','am','am',null]}}
@@ -4578,7 +4578,7 @@ function openPlanner(scope,keep){
   var gt=t.gymTime?t.gymTime.slice():[0,1,2,3,4,5,6].map(function(){return t.gym||'am'});
   var ft=t.fcTime?t.fcTime.slice():[0,1,2,3,4,5,6].map(function(){return 'am'});
   plDraft={team:team,teamTime:tt,gymTime:gt,fcTime:ft,p:null};
-  plDraft.p=t.days&&t.v===2?plPlace(t.days):plSuggest(plDraft);
+  plDraft.p=t.days?plPlace(t.days):plSuggest(plDraft); // keep the player's current layout (v1 or v2)
   plDraft.custom=!!one;
   plSel=null;renderPlanner();if(keep)return;
   document.getElementById('wk-overlay').classList.add('open');document.getElementById('wk-sheet').classList.add('open');
@@ -4603,8 +4603,8 @@ function renderPlanner(){
   var h='<div class="pf-title">Plan your week</div>'
     +'<div class="pl-seg" style="margin:8px 0 2px;display:flex">'+[['every','Every week'],['this','This week only'],['next','Next week only']].map(function(o){return "<button style='flex:1;padding:8px 4px' class='"+(plScope===o[0]?'on':'')+"' onclick=\"plSetScope('"+o[0]+"')\">"+o[1]+"</button>"}).join('')+'</div>'
     +(plScope!=='every'?'<div class="ci-msg" style="text-align:left;margin:4px 0 0">Week of '+wsD(plScope)+'. Changes here only apply to that week. Your usual week stays the same.'+(d.custom?" <button class='pl-link' onclick='plClearOne()'>Back to my usual week</button>":'')+'</div>':'')
-    +'<div class="pf-sub">Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest where everything goes. Tap a session to move it.</div>';
-  h+='<div class="pl-grid"><div></div><div class="pl-hd">Team</div>'+(onProg?'<div class="pl-hd">F&amp;C run</div>':'')+'<div class="pl-hd">Gym</div>';
+    +'<div class="pf-sub">'+(onProg?'Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest where everything goes. Tap a session to move it.':'Set when your team trains and when you usually gym, so your week and check-ins line up.')+'</div>';
+  h+='<div class="pl-grid"'+(onProg?'':' style="grid-template-columns:34px auto auto"')+'><div></div><div class="pl-hd">Team</div>'+(onProg?'<div class="pl-hd">F&amp;C run</div>':'')+'<div class="pl-hd">Gym</div>';
   WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0;
     h+='<div class="pl-dn">'+n+'</div>'
       +'<button class="pl-tog'+(on?' on':'')+'" onclick="plCycleTeam('+i+')">'+(on?'Team '+(d.teamTime[i]==='am'?'AM':'PM'):'—')+'</button>'
