@@ -1774,7 +1774,7 @@ async function loadSessions(){
         return;
       }
       loadSessions._retrying=false;
-      currentUser=null;sessions=DEMO_SESSIONS.slice();athleteProfile=null;pfLoaded=false;checkins={};ciDraft=null;betaHome=false;weekTpl=null;weekOv={};gymDone={};if(typeof applyHomeMode==='function')setTimeout(applyHomeMode,0);
+      currentUser=null;sessions=DEMO_SESSIONS.slice();athleteProfile=null;pfLoaded=false;checkins={};ciDraft=null;betaHome=false;weekTpl=null;weekOne=[];weekOv={};gymDone={};if(typeof applyHomeMode==='function')setTimeout(applyHomeMode,0);
       renderAuthUI();renderAll();
       sb.auth.signOut().catch(function(){});// background cleanup, never awaited
       return;
@@ -2005,7 +2005,7 @@ async function signIn(){
 }
 async function signOut(){
   // Clear local state immediately — UI is responsive regardless of network.
-  currentUser=null;sessions=DEMO_SESSIONS.slice();athleteProfile=null;pfLoaded=false;checkins={};ciDraft=null;betaHome=false;weekTpl=null;weekOv={};gymDone={};if(typeof applyHomeMode==='function')setTimeout(applyHomeMode,0);
+  currentUser=null;sessions=DEMO_SESSIONS.slice();athleteProfile=null;pfLoaded=false;checkins={};ciDraft=null;betaHome=false;weekTpl=null;weekOne=[];weekOv={};gymDone={};if(typeof applyHomeMode==='function')setTimeout(applyHomeMode,0);
   renderAuthUI();renderAll();
   // Fire Supabase signOut in background with timeout — never block the UI on it.
   if(SUPABASE_READY){
@@ -4311,14 +4311,14 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='1 Dec 09:13';
+var FT_BUILD='1 Dec 09:18';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
 var WK_ORDER=['fcs','fca','fbp','lbp','lbs','gd2','team','tourn'];
 var WK_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 var WK_DAYS_LONG=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-var weekTpl=null,weekOv={},gymDone={},myFcPhaseKv=null,teamFcPhase=null,teamTourn=null,betaHome=false,wkDraft=null,wkEditDay=-1,wkOvDate=null;
+var weekOne=[],weekTpl=null,weekOv={},gymDone={},myFcPhaseKv=null,teamFcPhase=null,teamTourn=null,betaHome=false,wkDraft=null,wkEditDay=-1,wkOvDate=null;
 function hv2Iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function hv2Dow(d){return (d.getDay()+6)%7}
 function newHomeOn(){
@@ -4333,11 +4333,12 @@ function myFcPhase(){return myFcPhaseKv||teamFcPhase||'p1'}
 async function loadWeekStuff(){
   if(!currentUser||!SUPABASE_READY)return;
   try{
-    var r=await sb.from('user_kv').select('key,value').eq('user_id',currentUser.id).in('key',['week_template','week_overrides','gym_done','fc_phase','beta_home']);
-    weekTpl=null;weekOv={};gymDone={};myFcPhaseKv=null;betaHome=false;
+    var r=await sb.from('user_kv').select('key,value').eq('user_id',currentUser.id).in('key',['week_one','week_template','week_overrides','gym_done','fc_phase','beta_home']);
+    weekTpl=null;weekOne=[];weekOv={};gymDone={};myFcPhaseKv=null;betaHome=false;
     (r.data||[]).forEach(function(x){
       try{
         if(x.key==='week_template')weekTpl=JSON.parse(x.value);
+        else if(x.key==='week_one')weekOne=JSON.parse(x.value)||[];
         else if(x.key==='week_overrides')weekOv=JSON.parse(x.value)||{};
         else if(x.key==='gym_done')gymDone=JSON.parse(x.value)||{};
         else if(x.key==='fc_phase')myFcPhaseKv=x.value;
@@ -4411,6 +4412,7 @@ function itemsFor(date){return visibleItems(itemsForRaw(date))}
 function itemsForRaw(date){
   var iso=hv2Iso(date);
   if(weekOv[iso])return weekOv[iso];
+  var one=weekOneFor(date);if(one)return (one.days&&one.days[hv2Dow(date)])||[];
   var tw=taperWeekFor(date);if(tw)return tw[hv2Dow(date)];
   var tpl=weekTpl||{days:genWeek([1,3])};
   return (tpl.days&&tpl.days[hv2Dow(date)])||[];
@@ -4499,8 +4501,11 @@ function plannerV2On(){return !!(currentUser&&currentUser.id===COACH_UID)}
 var PL_MOVABLE=['fcs','fca','fbp','lbp','lbs'];
 var PL_RUN={fcs:1,fca:1},PL_GYM={fbp:1,lbp:1,lbs:1,gd2:1};
 function plDefaults(){return{team:[1,3],teamTime:{1:'pm',3:'pm'},gymTime:['am','am','am','am','am','am',null]}}
-function plGymTime(i){var t=weekTpl;if(t&&t.gymTime)return t.gymTime[i]||null;return t&&t.gym||'am'}
-function plTeamTime(i){var t=weekTpl;return (t&&t.teamTime&&t.teamTime[i])||'pm'}
+// One-off weeks ("this week only" / "next week only"): [{ws:'YYYY-MM-DD' Monday, tpl:{v2 template}}]
+function weekOneFor(date){var ws=hv2Iso(weekStart(date));var w=(weekOne||[]).filter(function(x){return x.ws===ws})[0];return w?w.tpl:null}
+function tplFor(date){return weekOneFor(date)||weekTpl}
+function plGymTime(i){var t=tplFor(new Date());if(t&&t.gymTime)return t.gymTime[i]||null;return t&&t.gym||'am'}
+function plTeamTime(i){var t=tplFor(new Date());return (t&&t.teamTime&&t.teamTime[i])||'pm'}
 // where each movable item sits: {fcs:dayIdx|-1,...}
 function plPlace(days){var p={};PL_MOVABLE.forEach(function(k){p[k]=-1});days.forEach(function(arr,i){arr.forEach(function(k){if(k in p)p[k]=i})});return p}
 function plBuild(team,p){
@@ -4558,16 +4563,21 @@ function plSuggest(d){
   iss.forEach(function(x){if((PL_GYM[x.k]&&!d.gymTime[best[x.k]])||(PL_RUN[x.k]&&d.fcTime&&!d.fcTime[best[x.k]]))best[x.k]=-1});
   return best;
 }
-var plDraft=null,plSel=null;
-function openPlanner(){
+var plDraft=null,plSel=null,plScope='every';
+function plWeekIso(scope){var d=new Date();if(scope==='next')d.setDate(d.getDate()+7);return hv2Iso(weekStart(d))}
+function plSetScope(sc){plScope=sc;openPlanner(sc,true);}
+function openPlanner(scope,keep){
   ensureWkSheet();
-  var t=weekTpl||{},df=plDefaults();
+  plScope=scope||'every';
+  var one=plScope==='every'?null:(weekOne||[]).filter(function(x){return x.ws===plWeekIso(plScope)})[0];
+  var t=(one&&one.tpl)||weekTpl||{},df=plDefaults();
   var team=(t.team||df.team).slice(),tt={};team.forEach(function(i){tt[i]=(t.teamTime&&t.teamTime[i])||'pm'});
   var gt=t.gymTime?t.gymTime.slice():[0,1,2,3,4,5,6].map(function(){return t.gym||'am'});
   var ft=t.fcTime?t.fcTime.slice():[0,1,2,3,4,5,6].map(function(){return 'am'});
   plDraft={team:team,teamTime:tt,gymTime:gt,fcTime:ft,p:null};
   plDraft.p=t.days&&t.v===2?plPlace(t.days):plSuggest(plDraft);
-  plSel=null;renderPlanner();
+  plDraft.custom=!!one;
+  plSel=null;renderPlanner();if(keep)return;
   document.getElementById('wk-overlay').classList.add('open');document.getElementById('wk-sheet').classList.add('open');
 }
 function plToggleTeam(i){var t=plDraft.team,k=t.indexOf(i);if(k>=0){t.splice(k,1);delete plDraft.teamTime[i];}else{t.push(i);t.sort();plDraft.teamTime[i]='pm';}plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
@@ -4586,7 +4596,11 @@ function renderPlanner(){
   var iss=plIssues(d,p),issBy={};iss.forEach(function(x){if(x.k)(issBy[x.k]=issBy[x.k]||[]).push(x)});
   var days=plBuild(d.team,p),onProg=programItemsOn();
   var seg=function(cur,opts,fn){return '<div class="pl-seg">'+opts.map(function(o){return "<button class='"+(cur===o[0]?'on':'')+"' onclick=\""+fn(o[0])+"\">"+o[1]+"</button>"}).join('')+'</div>'};
-  var h='<div class="pf-title">Plan your week</div><div class="pf-sub">Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest where everything goes. Tap a session to move it.</div>';
+  var wsD=function(sc){var x=new Date(plWeekIso(sc)+'T12:00:00');return x.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getMonth()]};
+  var h='<div class="pf-title">Plan your week</div>'
+    +'<div class="pl-seg" style="margin:8px 0 2px;display:flex">'+[['every','Every week'],['this','This week only'],['next','Next week only']].map(function(o){return "<button style='flex:1;padding:8px 4px' class='"+(plScope===o[0]?'on':'')+"' onclick=\"plSetScope('"+o[0]+"')\">"+o[1]+"</button>"}).join('')+'</div>'
+    +(plScope!=='every'?'<div class="ci-msg" style="text-align:left;margin:4px 0 0">Week of '+wsD(plScope)+'. Changes here only apply to that week. Your usual week stays the same.'+(d.custom?" <button class='pl-link' onclick='plClearOne()'>Back to my usual week</button>":'')+'</div>':'')
+    +'<div class="pf-sub">Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest where everything goes. Tap a session to move it.</div>';
   h+='<div class="pl-grid"><div></div><div class="pl-hd">Team</div>'+(onProg?'<div class="pl-hd">F&amp;C run</div>':'')+'<div class="pl-hd">Gym</div>';
   WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0;
     h+='<div class="pl-dn">'+n+'</div>'
@@ -4621,13 +4635,29 @@ function renderPlanner(){
   h+='<div class="pf-acts"><button class="pf-skip" onclick="closeWeekSheet(true)">Cancel</button><button class="pf-save" onclick="savePlanner()">Save my week</button></div>';
   s.innerHTML=h;
 }
+function saveWeekOne(){
+  var cut=hv2Iso(weekStart(new Date()));weekOne=(weekOne||[]).filter(function(x){return x.ws>=cut});
+  return saveKv('week_one',weekOne);
+}
+async function plClearOne(){
+  var ws=plWeekIso(plScope);weekOne=(weekOne||[]).filter(function(x){return x.ws!==ws});
+  closeWeekSheet(false);renderHomeV2();var r=await saveWeekOne();
+  showSave(r&&r.error?'error':'saved',r&&r.error?'Not saved. Try again':'Back to your usual week ✓');
+}
 async function savePlanner(){
   var d=plDraft;if(!d)return;
   var days=plBuild(d.team,d.p),gymDays=d.gymTime.filter(Boolean);
   var maj=gymDays.filter(function(x){return x==='pm'}).length>gymDays.length/2?'pm':'am';
-  weekTpl={v:2,team:d.team.slice(),teamTime:Object.assign({},d.teamTime),gymTime:d.gymTime.slice(),fcTime:d.fcTime.slice(),gym:maj,days:days};
+  var tpl={v:2,team:d.team.slice(),teamTime:Object.assign({},d.teamTime),gymTime:d.gymTime.slice(),fcTime:d.fcTime.slice(),gym:maj,days:days};
+  var r;
+  if(plScope!=='every'){
+    var ws=plWeekIso(plScope);weekOne=(weekOne||[]).filter(function(x){return x.ws!==ws});weekOne.push({ws:ws,tpl:tpl});
+    closeWeekSheet(false);renderHomeV2();r=await saveWeekOne();
+    showSave(r&&r.error?'error':'saved',r&&r.error?'Week not saved. Try again':(plScope==='this'?'This week':'Next week')+' saved ✓');return;
+  }
+  weekTpl=tpl;
   closeWeekSheet(false);renderHomeV2();
-  var r=await saveKv('week_template',weekTpl);
+  r=await saveKv('week_template',weekTpl);
   showSave(r&&r.error?'error':'saved',r&&r.error?'Week not saved. Try again':'Week saved ✓');
 }
 
@@ -4829,7 +4859,7 @@ function renderWeekGlance(){
     h+='<div class="hw-row'+(isToday?' today':'')+(past?' past':'')+'">'+dayCell+'<div class="hw-pills">'+pills.join('')+'</div></div>';
   }
   h+='</div><div class="ci-msg" style="text-align:left;margin-top:6px">Tap a gym, team or recovery session to tick it off. Tap a day to change it.</div>';
-  return '<div class="hw-head"><span class="hw-t">This week</span><span class="hw-c">'+done+' of '+planned+' done'+(plannerV2On()?' · <button class="pl-link" onclick="openPlanner()">Plan</button>':'')+'</span></div>'+h;
+  return '<div class="hw-head"><span class="hw-t">This week</span><span class="hw-c">'+done+' of '+planned+' done'+(plannerV2On()?' · <button class="pl-link" onclick="openPlanner('+(weekOneFor(now)?"'this'":'')+')">'+(weekOneFor(now)?'Custom week':'Plan')+'</button>':'')+'</span></div>'+h;
 }
 function setHomeMode(m){try{localStorage.setItem('ft-home',m)}catch(e){}applyHomeMode();if(m==='new')maybePromptWeek();}
 var _classicOrder=null;
