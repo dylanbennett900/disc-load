@@ -66,6 +66,22 @@ Deno.serve(async (req) => {
         const r = await db.from('promo_redemptions').select('code_id,user_id').in('code_id', codeIds.map((k: any) => k.id));
         for (const k of codeIds) teamMembers[String(k.code).toUpperCase()] = (r.data || []).filter((x: any) => x.code_id === k.id).map((x: any) => x.user_id);
       }
+      // Hub-only overrides: show a player under a different Hub team (e.g. Externals) without changing their app access
+      const extraCodes: { code: string; label: string; team_key: string | null }[] = [];
+      const ovr = await db.from('coach_team_overrides').select('user_id,team_code');
+      for (const o of (ovr.data || []) as any[]) {
+        const tc = String(o.team_code).toUpperCase();
+        let fromKey: string | null = null;
+        for (const k of Object.keys(teamMembers)) {
+          if (k !== tc && teamMembers[k].includes(o.user_id)) fromKey = fromKey || (codes.find((x: any) => String(x.code).toUpperCase() === k) as any)?.team_key || null;
+          teamMembers[k] = teamMembers[k].filter((u) => u !== o.user_id);
+        }
+        (teamMembers[tc] = teamMembers[tc] || []).push(o.user_id);
+        if (!codes.some((x: any) => String(x.code).toUpperCase() === tc)) {
+          const ex = extraCodes.find((x) => x.code === tc);
+          if (ex) ex.team_key = ex.team_key || fromKey; else extraCodes.push({ code: tc, label: 'Hub group', team_key: fromKey });
+        }
+      }
       const ids = new Set<string>();
       rows.forEach((x: any) => { if (x.app_user_id) ids.add(x.app_user_id); });
       Object.values(teamMembers).forEach((arr) => arr.forEach((id) => ids.add(id)));
@@ -125,7 +141,7 @@ Deno.serve(async (req) => {
         }
         checkins = ci.data || [];
       }
-      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases });
+      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases });
     }
     if (action === 'save') {
       const row = pick(body.client || {});
