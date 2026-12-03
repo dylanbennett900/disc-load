@@ -742,6 +742,7 @@ function renderTeamDash(){
    +'</div></div>';
   if(!c.team_code){h+='<div class="td-card"><div class="empty">No team code linked. Edit the team and pick its Frisbee Track code.</div></div></div>';document.getElementById('tdash').innerHTML=h;return}
   if(!P.length){h+='<div class="td-card"><div class="empty">Nobody has signed up with <b>'+esc(c.team_code)+'</b> yet. Players appear here as soon as they redeem the code in Frisbee Track.</div></div></div>';document.getElementById('tdash').innerHTML=h;return}
+  h+=tcRows(teamCheckins(ids));
   h+='<div class="mchips">'+['dist','hsr','vhsr','acc','hacc','dec'].map(function(k){return '<button class="chip'+(tdMetric===k?' on':'')+'" onclick="tdSet(\'m\',\''+k+'\')">'+mLbl[k]+'</button>'}).join('')+'</div>';
   // Chart 1: week to date per player
   var c1=P.slice().sort(function(x,y){return(y.pct(tdMetric)||0)-(x.pct(tdMetric)||0)});
@@ -965,6 +966,44 @@ function refresh(){render();if(sheetId)renderSheet();if(tdashId)renderTeamDash()
 function clientName(id){var c=clients.find(function(x){return x.id===id});return c?c.name:null}
 function teamForUid(uid){return clients.find(function(c){return kindOf(c)==='team'&&c.status==='active'&&c.team_code&&(teamMembers[String(c.team_code).toUpperCase()]||[]).indexOf(uid)>=0})}
 // ── Needs you: auto to-dos from client + team data ──
+function nigKey(uid,rec){return 'nig:'+uid+':'+rec.date+':'+rec.niggles.map(function(n){return n.area+n.sev}).join(',')}
+// ── Team check-in list (same 48h window + same clear keys as Today's Needs you) ──
+function teamCheckins(ids){
+  var t=today(),y=new Date(t);y.setDate(t.getDate()-1);var yi=iso(y),ti=iso(t);
+  var flag=[],good=[],none=[],cleared=0;
+  ids.forEach(function(uid){
+    var C=(ciBy[uid]||[]).filter(function(x){return x.date>=yi}).sort(function(a,b){return a.date<b.date?1:-1});
+    var who=playerName(uid);
+    if(!C.length){none.push({uid:uid,who:who});return}
+    var last=C[0],nr=C.filter(function(x){return (x.niggles||[]).length})[0];
+    var when=function(x){return x.date===ti?'Today':'Yesterday'};
+    var sleep=last.sleep_hrs!=null?' · '+last.sleep_hrs+'h sleep':'';
+    var note=last.note?' · “'+last.note+'”':'';
+    if(nr){
+      var mx=Math.max.apply(null,nr.niggles.map(function(n){return +n.sev||0})),k=nigKey(uid,nr);
+      if(dismissed[k]){cleared++;good.push({uid:uid,who:who,t:'Niggle cleared · '+FEEL_LBL[last.feeling]});return}
+      flag.push({uid:uid,who:who,key:k,sev:mx>=5?'red':'amber',rank:mx>=5?0:1,t:'Niggle: '+nr.niggles.map(nigTxt).join(', '),sub:when(nr)+' · '+FEEL_LBL[last.feeling]+sleep+note});
+    }else if(last.feeling!=='good'){
+      var k2='feel:'+uid+':'+last.date+':'+last.feeling;
+      if(dismissed[k2]){cleared++;good.push({uid:uid,who:who,t:FEEL_LBL[last.feeling]+' (cleared)'});return}
+      flag.push({uid:uid,who:who,key:k2,sev:last.feeling==='both'?'red':'amber',rank:last.feeling==='both'?0:2,t:FEEL_LBL[last.feeling],sub:when(last)+sleep+note});
+    }else good.push({uid:uid,who:who,t:'Good'+sleep+(last.date===ti?'':' · yesterday')});
+  });
+  flag.sort(function(a,b){return a.rank-b.rank||a.who.localeCompare(b.who)});
+  good.sort(function(a,b){return a.who.localeCompare(b.who)});none.sort(function(a,b){return a.who.localeCompare(b.who)});
+  return{flag:flag,good:good,none:none,cleared:cleared};
+}
+var TC_LAST=[];
+function tcRows(L){
+  TC_LAST=L.flag;
+  var h='<div class="td-card" style="margin-bottom:12px"><h4>Check-ins · today &amp; yesterday <span>'+(L.flag.length+L.good.length)+' checked in · '+L.none.length+' not</span></h4>';
+  h+=L.flag.length?L.flag.map(function(x,i){return '<div class="nyr '+x.sev+'"><button class="tick" title="Clear until it triggers again" onclick="dismissNY(TC_LAST['+i+'].key)"></button>'
+      +'<div class="mr-b" onclick="tdToggle(\''+x.uid+'\')"><span>'+esc(x.t)+'</span><span class="mr-m"><i class="cl">'+esc(x.who)+'</i><i>'+esc(x.sub)+'</i></span></div></div>'}).join('')
+    :'<div class="tb-empty">No niggles or rough check-ins to look at.</div>';
+  if(L.good.length)h+='<details class="tb-g"><summary>All good<span>'+L.good.length+'</span></summary>'+L.good.map(function(x){return '<div class="cal-e" style="cursor:pointer" onclick="tdToggle(\''+x.uid+'\')"><b style="min-width:130px">'+esc(x.who)+'</b><i>'+esc(x.t)+'</i></div>'}).join('')+'</details>';
+  if(L.none.length)h+='<details class="tb-g"><summary>Not checked in<span>'+L.none.length+'</span></summary><div style="font-size:13px;color:var(--t2);padding:4px 0">'+L.none.map(function(x){return esc(x.who)}).join(', ')+'</div></details>';
+  return h+'</div>';
+}
 function needsYou(){
   var out=[],t=today(),y48=new Date(t);y48.setDate(t.getDate()-1);var y48i=iso(y48);
   var PRI={nig:0,prog:1,spike:2,tourn:3,quiet:4};
@@ -975,7 +1014,7 @@ function needsYou(){
     if(!rec)return a;
     var mx=Math.max.apply(null,rec.niggles.map(function(n){return +n.sev||0}));
     var running=a.flags.some(function(f){return /days running: /.test(f.t)});
-    add({cat:'nig',key:'nig:'+uid+':'+rec.date+':'+rec.niggles.map(function(n){return n.area+n.sev}).join(','),sev:mx>=5||running?'red':'amber',
+    add({cat:'nig',key:nigKey(uid,rec),sev:mx>=5||running?'red':'amber',
       who:who,team:teamName,t:'Niggle: '+rec.niggles.map(nigTxt).join(', '),sub:(rec.date===iso(t)?'Checked in today':'Checked in yesterday')+(running?' · 3+ days running':'')+(rec.note?' · “'+rec.note+'”':''),open:openFn});
     return a;
   }
@@ -1007,8 +1046,8 @@ function needsYou(){
 var NY_LAST=[];
 function dismissNYi(i){var x=NY_LAST[i];if(x)dismissNY(x.key)}
 async function dismissNY(key){
-  dismissed[key]=1;render();
-  try{await api('dismiss',{key:key})}catch(e){delete dismissed[key];render();toast(e.message);return}
+  dismissed[key]=1;render();if(tdashId)renderTeamDash();
+  try{await api('dismiss',{key:key})}catch(e){delete dismissed[key];render();if(tdashId)renderTeamDash();toast(e.message);return}
   toast('Cleared until it triggers again');
 }
 function openTeamPlayer(teamId,uid){openTeam(teamId);tdToggle(uid)}
