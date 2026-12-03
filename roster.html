@@ -981,7 +981,8 @@ function needsYou(){
   }
   clients.filter(function(c){return c.status==='active'}).forEach(function(c){
     var isTeam=kindOf(c)==='team',r=runway(c),open=isTeam?"openTeam('"+c.id+"')":"openClient('"+c.id+"')";
-    if(r.n===null)add({cat:'prog',key:'prog:'+c.id+':unset',sev:'amber',who:c.name,isTeam:isTeam,t:'No program end date set',sub:'Add it so you get warned before it runs out',open:"openProg('"+c.id+"')"});
+    if(c.program_from){}// mirrors another card's program (e.g. Externals → Sunder): that card raises the alert
+    else if(r.n===null)add({cat:'prog',key:'prog:'+c.id+':unset',sev:'amber',who:c.name,isTeam:isTeam,t:'No program end date set',sub:'Add it so you get warned before it runs out',open:"openProg('"+c.id+"')"});
     else if(r.n<=7)add({cat:'prog',key:'prog:'+c.id+':'+c.programmed_until,sev:r.n<=2?'red':'amber',who:c.name,isTeam:isTeam,t:r.n<0?'Program ran out '+(-r.n)+'d ago':'Program runs out '+fmtD(c.programmed_until)+(r.n===0?' (today)':' ('+r.n+'d)'),sub:'Write the next block, then update programmed-to',open:"openProg('"+c.id+"')"});
     if(isTeam){
       var tn=daysUntil(c.tournament_date);

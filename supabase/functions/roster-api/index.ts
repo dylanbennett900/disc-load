@@ -10,6 +10,7 @@ const CORS = {
 };
 const COACH_UID = 'c0b4da2f-8ee8-4926-8b27-0d095cab8e17';
 const CLIENT_FIELDS = ['kind','name','team','offer','status','start_date','app_user_id','team_code','contact','squad_size','programmed_until','block_name','phase','block_start','block_weeks','next_tournament','tournament_date','goals','notes'];
+const PROGRAM_FIELDS = ['programmed_until','block_name','phase','block_start','block_weeks'];
 const TODO_FIELDS = ['section','stream','title','detail','status','needs_check','link','due_date','sort','star','client_id'];
 
 function json(body: unknown, status = 200) {
@@ -57,6 +58,11 @@ Deno.serve(async (req) => {
       const list = await db.auth.admin.listUsers({ perPage: 1000 });
       const users = (list.data?.users || []).filter((x) => x.id !== COACH_UID).map((x) => ({ user_id: x.id, email: x.email, name: (x.user_metadata as any)?.full_name || (x.user_metadata as any)?.name || null }));
       const rows = c.data || [];
+      // Cards with program_from mirror another card's program/runway (e.g. Externals follows Sunder)
+      rows.forEach((x: any) => {
+        const src: any = x.program_from && rows.find((y: any) => y.id === x.program_from);
+        if (src) for (const f of PROGRAM_FIELDS) x[f] = src[f];
+      });
       // Team members = users who redeemed the team's code
       const codes = pc.data || [];
       const usedCodes = rows.filter((x: any) => x.kind === 'team' && x.team_code).map((x: any) => String(x.team_code).toUpperCase());
@@ -147,6 +153,17 @@ Deno.serve(async (req) => {
       const row = pick(body.client || {});
       if (typeof row.team_code === 'string') row.team_code = (row.team_code as string).toUpperCase();
       if (!body.id && !row.name) return json({ error: 'Name required' }, 400);
+      // Program edits on a mirroring card go to the card it follows
+      if (body.id) {
+        const cur = await db.from('coach_clients').select('program_from').eq('id', body.id).maybeSingle();
+        const src = (cur.data as any)?.program_from;
+        if (src) {
+          const prog: Record<string, unknown> = {};
+          for (const f of PROGRAM_FIELDS) if (f in row) { prog[f] = row[f]; delete row[f]; }
+          if (Object.keys(prog).length) { const u = await db.from('coach_clients').update(prog).eq('id', src); if (u.error) throw u.error; }
+          if (!Object.keys(row).length) return json({ ok: true });
+        }
+      }
       const r = body.id
         ? await db.from('coach_clients').update(row).eq('id', body.id).select().single()
         : await db.from('coach_clients').insert({ offer: 'coaching', status: 'active', kind: 'client', ...row }).select().single();
