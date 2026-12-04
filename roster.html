@@ -602,7 +602,7 @@ function periodise(n){
 function bandFor(ws,tourn){
   if(!tourn)return['moderate','high','high','low'][isoWk(ws)%4];
   var wo=Math.ceil((parseD(tourn)-ws)/(7*86400000));
-  if(wo<=0)return'low';return periodise(wo)[0];
+  if(wo<=0)return'low';var L=Math.max(12,wo);return periodise(L)[L-wo]; // fixed plan anchored to the tournament (Dec 2026 fix)
 }
 function num(v){return +v||0}
 function ftAnalyse(c){
