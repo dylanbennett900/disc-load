@@ -387,7 +387,7 @@ main.wide{max-width:1400px}
 <script>
 var COACH_UID='c0b4da2f-8ee8-4926-8b27-0d095cab8e17';
 var OFFER_LABEL={coaching:'Custom coaching',rehab:'Injury rehab',speed:'Speed sessions',selfserve:'Self-serve'};
-var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={};
+var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={},teamBands={},teamRefs={};
 var main=document.getElementById('main');
 
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -471,7 +471,7 @@ async function load(){
   clients=d.clients||[];appUsers=d.users||[];
   notes={};(d.notes||[]).forEach(function(x){(notes[x.client_id]=notes[x.client_id]||[]).push(x)});
   teamMembers=d.teamMembers||{};teamCodes=d.teamCodes||[];todos=d.todos||[];dismissed={};(d.dismissals||[]).forEach(function(k){dismissed[k]=1});
-  var by={};(d.sessions||[]).forEach(function(x){(by[x.user_id]=by[x.user_id]||[]).push(x)});sessBy=by;athletes=d.athletes||{};profiles=d.profiles||{};teamSettings=d.teamSettings||{};clientPhases=d.clientPhases||{};ciBy={};(d.checkins||[]).forEach(function(x){(ciBy[x.user_id]=ciBy[x.user_id]||[]).push(x)});
+  var by={};(d.sessions||[]).forEach(function(x){(by[x.user_id]=by[x.user_id]||[]).push(x)});sessBy=by;athletes=d.athletes||{};profiles=d.profiles||{};teamSettings=d.teamSettings||{};clientPhases=d.clientPhases||{};teamBands=d.teamBands||{};teamRefs=d.teamRefs||{};ciBy={};(d.checkins||[]).forEach(function(x){(ciBy[x.user_id]=ciBy[x.user_id]||[]).push(x)});
   loads={};
   clients.forEach(function(c){if(c.app_user_id)loads[c.app_user_id]=calcLoad(by[c.app_user_id]||[])});
   Object.keys(teamMembers).forEach(function(k){teamMembers[k].forEach(function(id){if(!loads[id])loads[id]=calcLoad(by[id]||[])})});
@@ -559,10 +559,35 @@ async function setFcPhase(kind,key,ph){
 }
 function phaseCell(c){
   if(kindOf(c)==='team'){var tk=teamKeyOf(c);if(!tk)return '';
-    return '<div class="cell"><div class="k">F&amp;C phase · whole team</div><div class="v">'+phaseChips(teamSettings[tk]||'p1','\'team\',\''+tk+'\'')+'</div></div>';}
+    return '<div class="cell"><div class="k">F&amp;C phase · whole team</div><div class="v">'+phaseChips(teamSettings[tk]||'p1','\'team\',\''+tk+'\'')+'</div></div>'
+      +(tk!=='dbsp'?bandCell(c,tk):'');}
   if(!c.app_user_id)return '';
   var cur=clientPhases[c.app_user_id]||'p1';
   return '<div class="cell"><div class="k">F&amp;C phase (DBSP program)</div><div class="v">'+phaseChips(cur,'\'client\',\''+c.app_user_id+'\'')+'</div></div>';
+}
+// Coach-set lead-up: tap a week to cycle Auto, High, Build, Low, Auto. Saved for the whole team; the app uses it
+// for every player's weekly band and targets. Auto weeks follow the plan anchored to the tournament date.
+var BAND_CYCLE=[null,'high','moderate','low'];
+function bandWeeks(c){
+  var ws0=wkStart(today()),n=8;
+  if(c.tournament_date){var wo=Math.ceil((parseD(c.tournament_date)-ws0)/(7*86400000));if(wo>0)n=Math.min(20,wo+1);}
+  var out=[];for(var i=0;i<n;i++){var d=new Date(ws0);d.setDate(d.getDate()+7*i);out.push(d)}return out;
+}
+function bandCell(c,tk){
+  var set=teamBands[tk]||{};
+  var h='<div class="cell" style="grid-column:1/-1"><div class="k">Lead-up weeks · whole team <span class="muted" style="text-transform:none;letter-spacing:0">tap to set · dashed = auto</span></div><div class="v" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">';
+  bandWeeks(c).forEach(function(d){var k=iso(d),b=set[k],auto=!b,eff=b||bandFor(d,c.tournament_date||null,null);
+    var wo=c.tournament_date?Math.ceil((parseD(c.tournament_date)-d)/(7*86400000)):null;
+    var col={high:'#059669',moderate:'#d97706',low:'#64748b',maintenance:'#0284c7'}[eff]||'#64748b';
+    h+='<button class="chip" title="'+(auto?'Auto plan. Tap to set':'Set by you. Tap to change')+'" onclick="event.stopPropagation();cycleBand(\''+tk+'\',\''+k+'\')" style="padding:5px 8px;line-height:1.25;text-align:left;'+(auto?'opacity:.55;border-style:dashed;':'border-color:'+col+';')+'">'
+      +'<span style="display:block;font-size:10px;color:var(--t3)">'+fmtShort(k)+(wo!==null&&wo<=0?' · event':'')+'</span><b style="color:'+col+'">'+esc(bandName(eff,wo))+'</b></button>';});
+  return h+'</div></div>';
+}
+async function cycleBand(tk,k){
+  var wb=Object.assign({},teamBands[tk]||{}),cur=wb[k]||null,nx=BAND_CYCLE[(BAND_CYCLE.indexOf(cur)+1)%BAND_CYCLE.length];
+  if(nx)wb[k]=nx;else delete wb[k];
+  teamBands[tk]=wb;render();
+  try{await api('week_bands',{team_key:tk,week_bands:wb});toast(nx?'Week set to '+bandName(nx,null):'Week back to auto')}catch(err){toast(err.message);await load()}
 }
 function teamLoadCell(c){
   if(!c.team_code)return '<span class="muted">No team code linked</span>';
@@ -599,22 +624,56 @@ function periodise(n){
   if(n<=0)return[];var P={1:['low'],2:['moderate','low'],3:['moderate','high','low'],4:['moderate','high','high','low'],5:['moderate','moderate','high','high','low'],6:['low','moderate','moderate','high','high','low'],7:['low','moderate','moderate','high','high','high','low'],8:['low','moderate','moderate','high','high','high','high','low'],9:['low','moderate','high','high','moderate','high','high','high','low'],10:['low','moderate','high','high','high','low','moderate','high','high','low'],11:['low','moderate','high','high','high','low','moderate','high','high','high','low']};
   if(P[n])return P[n];var base=['low','moderate','high','high','high','low','moderate','high','high','high','high','low'],pre=[];for(var i=0;i<n-12;i++)pre.push('moderate');return pre.concat(base);
 }
-function bandFor(ws,tourn){
+function bandFor(ws,tourn,tk){
+  var cb=tk&&teamBands[tk]&&teamBands[tk][iso(ws)];if(cb&&FT_WT.international[cb])return cb;
   if(!tourn)return['moderate','high','high','low'][isoWk(ws)%4];
   var wo=Math.ceil((parseD(tourn)-ws)/(7*86400000));
   if(wo<=0)return'low';var L=Math.max(12,wo);return periodise(L)[L-wo]; // fixed plan anchored to the tournament (Dec 2026 fix)
 }
 function num(v){return +v||0}
+// ── Team plan targets (Dec 2026, mirrors the app's targetFor) ──
+// Sunder / Rogue players: 100% = the team's full week in Frisbee Track units = team-night medians (teamRefs, last
+// 28 days) + F&C speed and accel days (team median once 3+ logs, else the prescribed session) + conditioning done
+// outside training (Rogue MAS, once). Scaled by band. Zones: under <60, light 60-80, on plan 80-115, above 115-135.
+var BAND_FACTOR={low:0.70,moderate:0.85,high:1.00,maintenance:0.85};
+var FC_PRESCRIBED={ // prescribed F&C session loads per team and phase, from the app's one-press logs
+  sunder:{p1:{speed:{dist:3848,hsr:1727,vhsr:467,acc:19,hacc:4,dec:5,hdec:1},accel:{dist:2943,hsr:547,vhsr:162,acc:74,hacc:19,dec:41,hdec:5}},
+          p2:{speed:{dist:3848,hsr:1727,vhsr:467,acc:19,hacc:4,dec:5,hdec:1},accel:{dist:2952,hsr:628,vhsr:229,acc:66,hacc:17,dec:33,hdec:4}},
+          p3:{speed:{dist:3348,hsr:1419,vhsr:269,acc:15,hacc:4,dec:5,hdec:1},accel:{dist:2577,hsr:390,vhsr:99,acc:60,hacc:13,dec:33,hdec:4}}},
+  rogue:{p1:{speed:{dist:2520,hsr:837,vhsr:467,acc:12,hacc:2,dec:1,hdec:0},accel:{dist:2583,hsr:482,vhsr:162,acc:65,hacc:17,dec:32,hdec:3}},
+         p2:{speed:{dist:2520,hsr:837,vhsr:467,acc:12,hacc:2,dec:1,hdec:0},accel:{dist:2403,hsr:440,vhsr:165,acc:53,hacc:11,dec:24,hdec:2}},
+         p3:{speed:{dist:2238,hsr:658,vhsr:343,acc:11,hacc:2,dec:1,hdec:0},accel:{dist:2403,hsr:440,vhsr:165,acc:53,hacc:11,dec:24,hdec:2}}}
+};
+var FC_OUTSIDE={rogue:{dist:1248,hsr:836,vhsr:0,acc:6,hacc:2,dec:3,hdec:1}}; // MAS 16 x 78 m, once a week outside team training
+function teamNorm(tk){var R=tk&&tk!=='dbsp'&&teamRefs[tk];return !!(R&&R.nights&&Object.keys(R.nights).length)}
+function teamTarget(tk,band){
+  var R=teamRefs[tk],e={},add=function(x){if(x)FT_METRICS.forEach(function(m){e[m[0]]=(e[m[0]]||0)+num(x[m[0]])})};
+  Object.keys(R.nights).forEach(function(k){add(R.nights[k])});
+  var P=(FC_PRESCRIBED[tk]||{})[teamSettings[tk]||'p1']||{};
+  ['speed','accel'].forEach(function(t){add(R.fc&&R.fc[t]?R.fc[t]:P[t])});
+  add(FC_OUTSIDE[tk]);
+  var f=BAND_FACTOR[band]||0.85,t={};FT_METRICS.forEach(function(m){t[m[0]]=Math.round((e[m[0]]||0)*f)});return t;
+}
+function okCut(norm){return norm?0.8:0.9}
 function ftAnalyse(c){
   var uid=c.app_user_id,A=athletes[uid]||{},ctx='international'; // everyone on international targets (Nov 2026)
+  var tk=c.team_key||null,norm=teamNorm(tk);
   var tourn=A.tournament&&A.tournament.date?A.tournament:(c.tournament_date&&daysUntil(c.tournament_date)>=0?{name:c.next_tournament||'Tournament',date:c.tournament_date}:null);
   var S=(sessBy[uid]||[]).map(function(r){var x=r.data||{};return{date:x.date,d:parseD(x.date),label:x.label||'',type:x.type||'',dist:num(x.dist),hsr:num(x.hsr),vhsr:num(x.vhsr),acc:num(x.acc),hacc:num(x.hacc),dec:num(x.dec),hdec:num(x.hdec),dur:num(x.dur)}}).filter(function(x){return x.d}).sort(function(a,b){return b.d-a.d});
   var t=today(),ws0=wkStart(t),weeks=[];
   function weekAt(off){
     var ws=new Date(ws0);ws.setDate(ws.getDate()-7*off);var we=new Date(ws);we.setDate(we.getDate()+7);
-    var band=bandFor(ws,tourn?tourn.date:null),tg=FT_WT[ctx][band];
+    var band=bandFor(ws,tourn?tourn.date:null,tk),tg=norm?teamTarget(tk,band):FT_WT[ctx][band];
     var tot={dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,n:0},sess=[];
     S.forEach(function(x){if(x.d>=ws&&x.d<we){FT_METRICS.forEach(function(m){tot[m[0]]+=x[m[0]]});tot.n++;sess.push(x)}});
+    // team training ticked in the app but not logged counts as the team median for that night
+    if(norm&&A.gymDone){var R=teamRefs[tk];for(var dd=new Date(ws);dd<we&&dd<=today();dd.setDate(dd.getDate()+1)){var di=iso(dd);
+      if(!A.gymDone[di+':team'])continue;
+      if(sess.some(function(x){return x.date===di&&x.type==='training'&&!/Speed Day|Acceleration Day|^RTR|^rehab/i.test(x.label)}))continue;
+      var nt=R.nights[String((dd.getDay()+6)%7+1)];
+      if(!nt){var ks=Object.keys(R.nights);nt={};FT_METRICS.forEach(function(m){nt[m[0]]=ks.reduce(function(a,k){return a+num(R.nights[k][m[0]])},0)/ks.length})}
+      FT_METRICS.forEach(function(m){tot[m[0]]+=num(nt[m[0]])});tot.n++;
+      sess.push({date:di,d:new Date(dd),label:'Team training (ticked, not logged: team median)',type:'training',dist:num(nt.dist),hsr:num(nt.hsr),vhsr:num(nt.vhsr)});}}
     return{ws:ws,band:band,tg:tg,tot:tot,sess:sess,off:off};
   }
   for(var i=5;i>=0;i--)weeks.push(weekAt(i));
@@ -650,7 +709,7 @@ function ftAnalyse(c){
   }
   if(!flags.length&&baseline)flags.push({cls:'ok',t:'New: building a load baseline. Ratio shows after 3 weeks of logs'});
   if(!flags.length)flags.push({cls:'ok',t:'On track. Nothing to flag.'});
-  return{baseline:baseline,weekAt:weekAt,C:C,lastCi:lastCi,ciAgo:ciAgo,activeNig:activeNig,ctx:ctx,tourn:tourn,weeks:weeks,cur:cur,S:S,last:last,ago:ago,rH:rH,rV:rV,flags:flags,dow:dow};
+  return{norm:norm,tk:tk,baseline:baseline,weekAt:weekAt,C:C,lastCi:lastCi,ciAgo:ciAgo,activeNig:activeNig,ctx:ctx,tourn:tourn,weeks:weeks,cur:cur,S:S,last:last,ago:ago,rH:rH,rV:rV,flags:flags,dow:dow};
 }
 function ciSection(a){
   var h='<div class="ft-sec"><span>Daily check-ins · last 14 days</span><span>'+(a.lastCi?(a.ciAgo===0?'today':a.ciAgo+'d ago'):'none yet')+'</span></div>';
@@ -669,7 +728,7 @@ function ftPanel(c){
   if(!c.app_user_id)return '<div class="ft"><div class="ft-eb">Frisbee Track</div><div class="ft-empty">Not linked. Edit the client and pick their Frisbee Track account to see their load here.</div></div>';
   var a=ftAnalyse(c),cur=a.cur,z=zone(a.rH),wo=a.tourn?Math.ceil((parseD(a.tourn.date)-wkStart(today()))/(7*86400000)):null;
   var zc=z.cls==='red'?'#ff6b5e':z.cls==='amber'?'#ffb400':z.cls==='green'?'var(--green-br)':'#fff';
-  var h='<div class="ft"><div class="ft-h"><div><div class="ft-eb">Frisbee Track · '+(a.ctx==='domestic'?'Domestic':'International')+' targets</div>'
+  var h='<div class="ft"><div class="ft-h"><div><div class="ft-eb">Frisbee Track · '+(a.norm?'Team plan targets':(a.ctx==='domestic'?'Domestic':'International')+' targets')+'</div>'
     +'<div class="ft-t">'+esc(bandName(cur.band,wo))+' <em>week</em></div>'
     +'<div class="ft-sub">'+(a.tourn?esc(a.tourn.name)+' · '+(wo<=0?'this week':wo+' wk'+(wo===1?'':'s')+' out'):'No tournament set · rolling cycle')
     +(a.last?' · last log '+(a.ago===0?'today':a.ago+'d ago'):'')+'</div></div>'
@@ -686,7 +745,7 @@ function ftPanel(c){
     +'<div><b>'+wkLbl+'</b><span>'+fmtShort(iso(W.ws))+' to '+fmtShort(iso(wEnd))+' · '+esc(bandName(W.band,wo2))+' · '+W.tot.n+' session'+(W.tot.n===1?'':'s')+'</span></div>'
     +'<button '+(off<=0?'disabled':'')+' onclick="ftWeek(\''+c.id+'\','+(off-1)+')" title="Next week">›</button></div>';
   FT_METRICS.forEach(function(m){
-    var v=W.tot[m[0]],g=W.tg[m[0]],pc=g?v/g:0,cls=pc>1.15?'over':pc>=0.9?'done':'';
+    var v=W.tot[m[0]],g=W.tg[m[0]],pc=g?v/g:0,cls=pc>1.15?'over':pc>=okCut(a.norm)?'done':'';
     h+='<div class="ft-row"><span class="k">'+m[1]+'</span><div class="ft-bar"><i class="'+cls+'" style="width:'+Math.min(100,pc*100).toFixed(0)+'%"></i>'+(off?'':'<s style="left:'+(pace*100).toFixed(0)+'%" title="Where they should be by today"></s>')+'</div>'
       +'<span class="v"><b>'+Math.round(v).toLocaleString()+'</b> / '+Math.round(g).toLocaleString()+m[2]+'</span></div>';
   });
@@ -720,12 +779,12 @@ function openTeam(id){tdashId=id;tdSel=null;renderTeamDash();document.getElement
 function closeTeam(){tdashId=null;document.getElementById('tdash').classList.remove('open');document.body.style.overflow=''}
 function tdSet(k,v){if(k==='m')tdMetric=v;else tdSort=v;renderTeamDash()}
 function tdToggle(uid){tdSel=tdSel===uid?null:uid;renderTeamDash();if(tdSel){var el=document.getElementById('tdSel');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}}
-function pcCls(p){return p===null?'lo':p>1.15?'hi':p>=0.9?'ok':'lo'}
+function pcCls(p,norm){return p===null?'lo':p>1.15?'hi':p>=okCut(norm)?'ok':'lo'}
 function pcTxt(p){return p===null?'—':Math.round(p*100)+'%'}
 function renderTeamDash(){
   var c=clients.find(function(x){return x.id===tdashId});if(!c){closeTeam();return}
   var ids=c.team_code?(teamMembers[String(c.team_code).toUpperCase()]||[]):[];
-  var P=ids.map(function(uid){var pc={id:'p-'+uid,app_user_id:uid,tournament_date:c.tournament_date,next_tournament:c.next_tournament};var a=ftAnalyse(pc);
+  var P=ids.map(function(uid){var pc={id:'p-'+uid,app_user_id:uid,tournament_date:c.tournament_date,next_tournament:c.next_tournament,team_key:teamKeyOf(c)};var a=ftAnalyse(pc);
     var real=a.flags.filter(function(f){return f.cls!=='ok'});
     var pct=function(k,w){w=w||a.cur;return w.tg[k]?w.tot[k]/w.tg[k]:null};
     return{uid:uid,pc:pc,a:a,name:playerName(uid),flags:real,sev:real.reduce(function(s,f){return s+(f.cls==='red'?3:1)},0),pct:pct}});
@@ -739,7 +798,7 @@ function renderTeamDash(){
     if(tdSort==='metric')return(y.pct(tdMetric)||0)-(x.pct(tdMetric)||0);
     if(tdSort==='ratio')return(y.a.rH||0)-(x.a.rH||0);
     return y.sev-x.sev||(x.pct('hsr')||0)-(y.pct('hsr')||0)});
-  var band=P.length?P[0].a.cur.band:bandFor(wkStart(today()),c.tournament_date||null);
+  var band=P.length?P[0].a.cur.band:bandFor(wkStart(today()),c.tournament_date||null,teamKeyOf(c));
   var wo=c.tournament_date?Math.ceil((parseD(c.tournament_date)-wkStart(today()))/(7*86400000)):null;
   var h='<div class="td-top"><button class="btn sm" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)" onclick="closeTeam()">← Back</button><div class="sp"></div><span class="hsub" style="margin:0">'+esc(c.team_code||'No code')+'</span></div>'
    +'<div class="td-main"><div class="td-hero"><div class="ft-eb">Squad dashboard · '+esc(c.team||'Frisbee Track')+'</div>'
@@ -758,7 +817,7 @@ function renderTeamDash(){
   // Chart 1: week to date per player
   var c1=P.slice().sort(function(x,y){return(y.pct(tdMetric)||0)-(x.pct(tdMetric)||0)});
   h+='<div class="td-grid"><div class="td-card"><h4>This week · '+mLbl[tdMetric]+' vs target <span>| = expected by today · faint line = 100%</span></h4>'
-    +c1.map(function(p){var v=p.pct(tdMetric),w=v===null?0:Math.min(150,v*100)/1.5;var cls=v===null||!p.a.cur.tot.n?'none':v>1.15?'over':v>=0.9?'done':'';
+    +c1.map(function(p){var v=p.pct(tdMetric),w=v===null?0:Math.min(150,v*100)/1.5;var cls=v===null||!p.a.cur.tot.n?'none':v>1.15?'over':v>=okCut(p.a.norm)?'done':'';
       return '<div class="hb"><span class="n">'+esc(p.name)+'</span><div class="bar"><u style="left:66.7%"></u><i class="'+cls+'" style="width:'+w.toFixed(1)+'%"></i><s style="left:'+(pace*100/1.5).toFixed(1)+'%"></s></div><span class="v '+(v>1.15?'amber':'')+'">'+(p.a.cur.tot.n?pcTxt(v):'—')+'</span></div>'}).join('')
     +'</div>';
   // Chart 2: 6-week squad trend
@@ -777,7 +836,7 @@ function renderTeamDash(){
     +sorted.map(function(p){var a=p.a,zz=zone(a.rH),top=p.flags[0];
       var dcls=(tdSel===p.uid?'':'')+(p.flags.some(function(f){return f.cls==='red'})?'red':p.flags.length?'amber':a.S.length?'':'grey');
       var row='<tr class="pl'+(tdSel===p.uid?' on':'')+'" onclick="tdToggle(\''+p.uid+'\')"><td class="nm"><span class="dot '+dcls+'"></span>'+(profiles[p.uid]&&profiles[p.uid].jersey?'<span class="jn">#'+esc(profiles[p.uid].jersey)+'</span>':'')+esc(p.name)+(profiles[p.uid]&&profiles[p.uid].position?'<span class="pos">'+esc(POS_LBL[profiles[p.uid].position]||'')+'</span>':'')+'</td><td>'+a.cur.tot.n+'</td>'
-        +['dist','hsr','vhsr','acc'].map(function(k){var v=a.cur.tot.n?p.pct(k):null;return '<td><span class="pc '+pcCls(v)+'">'+pcTxt(v)+'</span></td>'}).join('')
+        +['dist','hsr','vhsr','acc'].map(function(k){var v=a.cur.tot.n?p.pct(k):null;return '<td><span class="pc '+pcCls(v,a.norm)+'">'+pcTxt(v)+'</span></td>'}).join('')
         +'<td><span class="pc" style="color:'+(zz.cls==='red'?'var(--red)':zz.cls==='amber'?'#b07800':zz.cls==='green'?'var(--green)':'var(--t3)')+'">'+(a.rH!==null?a.rH.toFixed(2):'—')+'</span></td>'
         +'<td>'+(a.last?(a.ago===0?'Today':a.ago+'d'):'—')+'</td>'
         +'<td>'+(a.lastCi?(a.ciAgo===0?esc(FEEL_LBL[a.lastCi.feeling])+(a.lastCi.sleep_hrs!=null?' · '+(+a.lastCi.sleep_hrs<6?'<6':+a.lastCi.sleep_hrs>=9?'9+':+a.lastCi.sleep_hrs)+'h':''):'<span class="muted">'+a.ciAgo+'d ago</span>'):'<span class="muted">—</span>')+'</td>'

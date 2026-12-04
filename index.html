@@ -2090,7 +2090,7 @@ function weekTotals(){
       return{dist:a.dist+s.dist,hsr:a.hsr+s.hsr,vhsr:a.vhsr+s.vhsr,
         acc:a.acc+s.acc,hacc:a.hacc+s.hacc,dec:a.dec+s.dec,
         hdec:a.hdec+s.hdec,acl:a.acl+s.acl,dur:a.dur+s.dur};
-    },{dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,acl:0,dur:0});
+    },_addLoad({dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,acl:0,dur:0},imputedTeamLoad(range.start,range.end)));
 }
 function weekSessions(){
   var range=getSelectedRange();
@@ -2101,6 +2101,7 @@ function selectWeek(startTs,endTs,band,wn){
 }
 function getCurrentBand(){
   if(selectedWeek&&selectedWeek.band)return selectedWeek.band;
+  var tb0=teamBandFor(new Date());if(tb0)return tb0;
   var el=document.getElementById("tourn-date");
   if(!el||!el.value){
     // No tournament — rolling maintenance cycle
@@ -2117,17 +2118,63 @@ function getWeeksOut(){
   var tourn=new Date(el.value),ws=weekStart(new Date());
   return Math.max(0,Math.ceil((tourn-ws)/(7*24*60*60*1000)));
 }
-function weeklyTarget(){
-  var band=getCurrentBand();
-  return WT[ctx][band]||WT[ctx]['moderate'];
+function weeklyTarget(){return targetFor(getCurrentBand());}
+
+// ── TEAM PROGRAM TARGETS (Dec 2026) ──
+// Team players (Sunder / Rogue) are scored against their own team's full week in Frisbee Track units, not the GPS
+// targets: 100% = team-night medians (from the DBSP Hub, team_settings.load_ref) + the F&C speed and accel days
+// + any conditioning prescribed outside team training. Scaled by the week's band. The coach sets each week's band
+// in the Hub (team_settings.week_bands); weeks he hasn't set follow the auto plan.
+var teamWeekBands={},teamLoadRef=null;
+var BAND_FACTOR={low:0.70,moderate:0.85,high:1.00,maintenance:0.85};
+var TM=['dist','hsr','vhsr','acc','hacc','dec','hdec','acl'];
+function isTeamPlayer(){var k=typeof dbspTeamKey==='function'?dbspTeamKey():null;return !!(k&&k!=='dbsp');}
+function teamBandFor(d){if(!isTeamPlayer())return null;var b=teamWeekBands[hv2Iso(weekStart(d))];return BAND_FACTOR[b]?b:null;}
+function normOn(){return isTeamPlayer()&&!!(teamLoadRef&&teamLoadRef.nights&&Object.keys(teamLoadRef.nights).length);}
+function _addLoad(a,b){TM.forEach(function(k){a[k]=(a[k]||0)+(+b[k]||0)});return a;}
+function _rowsLoad(rows){var t={};rows.forEach(function(r){_addLoad(t,drillLoad(r.dk,r.val1,r.val2))});return t;}
+function teamExpectedWeek(){
+  if(!normOn())return null;
+  var e={},R=teamLoadRef,ph=dbspProgram()[myFcPhase()]||dbspProgram().p1;
+  Object.keys(R.nights).forEach(function(k){_addLoad(e,R.nights[k])});
+  var outside=null;
+  ['speed','accel'].forEach(function(t){
+    var rows=ph&&ph[t]?dbspBuildLog(ph[t]):[];
+    // F&C: team median of logged sessions once 3+ exist, else the prescribed session
+    _addLoad(e,(R.fc&&R.fc[t])?R.fc[t]:_rowsLoad(rows.filter(function(r){return r.on!==false})));
+    var o=rows.filter(function(r){return r.on===false});if(o.length&&!outside)outside=_rowsLoad(o);
+  });
+  // conditioning prescribed outside team training (Rogue MAS, 1x a week) counts once
+  if(outside)_addLoad(e,outside);
+  return e;
+}
+function targetFor(band){
+  var e=teamExpectedWeek();
+  if(!e)return WT[ctx][band]||WT[ctx]['moderate'];
+  var f=BAND_FACTOR[band]||0.85,t={};TM.forEach(function(k){t[k]=Math.round((e[k]||0)*f)});return t;
+}
+// Ticked team training with no log counts as the team median for that night
+function imputedTeamLoad(ws,we){
+  var t={};if(!normOn())return t;
+  for(var d=new Date(ws);d<=we;d.setDate(d.getDate()+1)){
+    var iso=hv2Iso(d);if(!gymDone[iso+':team'])continue;
+    if(sessOn(iso).some(function(s){return s.type==='training'&&!isFcLabel(s.label)&&!/^(RTR|rehab)/i.test(s.label||'')}))continue;
+    var n=teamLoadRef.nights[String(hv2Dow(d)+1)];
+    if(!n){var ks=Object.keys(teamLoadRef.nights),avg={};ks.forEach(function(k){_addLoad(avg,teamLoadRef.nights[k])});TM.forEach(function(k){avg[k]=(avg[k]||0)/ks.length});n=avg;}
+    _addLoad(t,n);
+  }
+  return t;
 }
 
 // ── STATUS ──
+function zoneCut(){return normOn()?{vh:1.35,hi:1.15,ok:0.80,mod:0.60}:{vh:1.50,hi:1.15,ok:0.85,mod:0.50};}
 function status(r){
-  if(r>=1.50)return{label:"Very High", color:"var(--s-overload)",icon:"!"};
-  if(r>=1.15)return{label:"High Load", color:"var(--s-high)",   icon:"↑"};
-  if(r>=0.85)return{label:"Optimal",   color:"var(--optimal)",  icon:"✓"};
-  if(r>=0.50)return{label:"Moderate",  color:"var(--s-moderate)",icon:"~"};
+  var Z=zoneCut(),N=normOn();
+  if(r>=Z.vh)return{label:N?"Well Above":"Very High", color:"var(--s-overload)",icon:"!"};
+  if(r>=Z.hi)return{label:N?"Above Plan":"High Load", color:"var(--s-high)",   icon:"↑"};
+  if(r>=Z.ok)return{label:N?"On Plan":"Optimal",   color:"var(--optimal)",  icon:"✓"};
+  if(r>=Z.mod)return{label:N?"Light":"Moderate",  color:"var(--s-moderate)",icon:"~"};
+  if(N)return{label:"Under",color:"var(--s-low)",icon:"↓"};
   return            {label:"Low",      color:"var(--s-low)",     icon:"↓"};
 }
 
@@ -2199,7 +2246,8 @@ function renderWeekStrip(){
       var mIsCurrent=(mi===0);
       var mwn="W"+isoWeek(mwS)+" '"+String(isoYear(mwS)).slice(2);
       var mbc=BC2[mb];
-      var mtgt=WT[ctx][mb==='moderate'||mb==='high'||mb==='low'?mb:'maintenance'];
+      mb=teamBandFor(mwS)||mb;mbc=BC2[mb];
+      var mtgt=targetFor(mb==='moderate'||mb==='high'||mb==='low'?mb:'maintenance');
       var mTot={dist:0,hsr:0,vhsr:0,acc:0,acl:0};
       sessions.forEach(function(s){
         if(!s.date)return;
@@ -2242,7 +2290,8 @@ function renderWeekStrip(){
       ?selectedWeek.start.getTime()===weekStart(wkS).getTime()
       :isCurrent;
     var wn2="W"+isoWeek(wkS)+" '"+String(isoYear(wkS)).slice(2);
-    var tgt2=WT[ctx][band];
+    band=teamBandFor(wkS)||band;bc=BC[band];
+    var tgt2=targetFor(band);
     var wkTot={dist:0,hsr:0,vhsr:0,acc:0,acl:0};
     sessions.forEach(function(s){
       var inWk=false;
@@ -3233,11 +3282,12 @@ function renderDashboard(){
     var ratio=T[m.key]/Math.max(G[m.key],1),st=status(ratio);
     var gap=G[m.key]-T[m.key],bw=Math.min(ratio*100,100).toFixed(1);
     var sugHtml="";
-    if(ratio>=1.50){
+    var Zc=zoneCut();
+    if(ratio>=Zc.vh){
       sugHtml="<div class='sug' style='color:var(--s-overload)'>↑ Very high load — ease off and prioritise recovery.</div>";
-    } else if(ratio>=1.15){
+    } else if(ratio>=Zc.hi){
       sugHtml="<div class='sug' style='color:var(--s-high);border-color:rgba(217,119,6,0.3)'>↑ Big week — shift focus to skills and technical work.</div>";
-    } else if(ratio<0.85){
+    } else if(ratio<Zc.ok){
       var sug=topUpSuggestion(m.key,gap);
       if(sug){
         if(sug.isNote){
@@ -3248,10 +3298,10 @@ function renderDashboard(){
       }
     }
     var recText="";
-    if(ratio>=1.50)recText="Very high load — recover well.";
-    else if(ratio>=1.15)recText="Above target — good week's work.";
-    else if(ratio>=0.85)recText="On track — focus on skills and execution.";
-    else if(ratio>=0.5)recText="Moderate — more volume needed before week end.";
+    if(ratio>=Zc.vh)recText="Very high load — recover well.";
+    else if(ratio>=Zc.hi)recText="Above target — good week's work.";
+    else if(ratio>=Zc.ok)recText="On track — focus on skills and execution.";
+    else if(ratio>=Zc.mod)recText="Moderate — more volume needed before week end.";
     else recText="Below target — prioritise this in your next session.";
     return "<div class='rrow' style='border-left-color:"+st.color+"'>"
       +"<span style='font-size:13px;flex-shrink:0;padding-top:1px;color:"+st.color+"'>"+st.icon+"</span>"
@@ -3363,7 +3413,8 @@ function renderRoadmap(){
     var wkS=new Date(tourn);wkS.setDate(tourn.getDate()-((weeksFromNow+1)*7));
     var wkE=new Date(wkS);wkE.setDate(wkS.getDate()+6);
     var isCurrent=(weeksFromNow===wo-1);
-    var tgt=WT[ctx][band];
+    band=teamBandFor(wkS)||band;bc=BC[band];bg=BG[band];
+    var tgt=targetFor(band);
     var wn="W"+isoWeek(wkS)+"  '"+String(isoYear(wkS)).slice(2);
 
     var isPastWk=(weeksFromNow>=wo);
@@ -4317,7 +4368,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='5 Dec 10:30';
+var FT_BUILD='5 Dec 10:35';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
@@ -4355,6 +4406,8 @@ async function loadWeekStuff(){
     var tk=typeof dbspTeamKey==='function'?dbspTeamKey():null;
     if(tk){var ts=await sb.from('team_settings').select('fc_phase,tourn_date,tourn_name').eq('team_key',tk).maybeSingle();teamFcPhase=ts.data&&ts.data.fc_phase||null;
       teamTourn=ts.data&&ts.data.tourn_date?{date:ts.data.tourn_date,name:ts.data.tourn_name||'Tournament'}:null;
+      if(tk!=='dbsp'){try{var tb=await sb.from('team_settings').select('week_bands,load_ref').eq('team_key',tk).maybeSingle();
+        if(!tb.error&&tb.data){teamWeekBands=tb.data.week_bands||{};teamLoadRef=tb.data.load_ref||null;}}catch(e){}}
       // Team tournament from the Hub fills the player's tournament if they haven't set their own (drives the build/peak/taper bands)
       var tdEl=document.getElementById('tourn-date'),tnEl=document.getElementById('tourn-name');
       if(teamTourn&&tdEl&&!tdEl.value&&teamTourn.date>=hv2Iso(new Date())){tdEl.value=teamTourn.date;if(tnEl&&!tnEl.value)tnEl.value=teamTourn.name;}}
@@ -4362,6 +4415,7 @@ async function loadWeekStuff(){
   if(['p1','p2','p3'].indexOf(myFcPhase())>=0){dbspPhase=myFcPhase();fcPhase=myFcPhase();
     document.querySelectorAll('.dbsp-phase-btn').forEach(function(b){var oc=b.getAttribute('onclick')||'';if(oc.indexOf('setDBSPPhase')>=0)b.classList.toggle('on',oc.indexOf("'"+dbspPhase+"'")>=0);});}
   applyHomeMode();
+  if(normOn()||Object.keys(teamWeekBands).length){try{renderDashboard()}catch(e){}}
 }
 function saveKv(key,obj){
   if(!currentUser||!SUPABASE_READY)return Promise.resolve();
@@ -4719,9 +4773,10 @@ function jobRow(j){
 function weekStatus(){
   var now=new Date(),ws=weekStart(now),we=weekEnd(now);
   var wk=sessions.filter(function(s){if(!s.date)return false;var d=new Date(s.date+'T12:00:00');return d>=ws&&d<=we});
-  var G=(WT[ctx]||WT.international)[getCurrentBand()]||WT.international.moderate;
+  var G=weeklyTarget();
   var pace=(hv2Dow(now)+1)/7,tot={hsr:0,vhsr:0,acc:0};
   wk.forEach(function(s){tot.hsr+=s.hsr||0;tot.vhsr+=s.vhsr||0;tot.acc+=s.acc||0});
+  var imp=imputedTeamLoad(ws,now);if(imp.hsr){tot.hsr+=imp.hsr;tot.vhsr+=imp.vhsr;tot.acc+=imp.acc;wk=wk.concat([{}]);}
   var bars=[['hsr','HSR'],['vhsr','VHSR'],['acc','Accels']].map(function(m){var pc=G[m[0]]?tot[m[0]]/G[m[0]]:0;return{k:m[0],l:m[1],pc:pc,gap:Math.max(0,(G[m[0]]||0)-tot[m[0]]),behind:pc<pace*0.8}});
   var out={bars:bars,pace:pace,topup:null};
   if(!wk.length){out.cls='mid';out.t='Nothing logged yet this week';out.s='';return out;}
@@ -4794,7 +4849,7 @@ function renderHomeV2(){
     +(currentUser&&(onProgram||currentUser.id===COACH_UID)?'<a class="hv2-guide" href="https://dbsportperformance.com/onboarding.html" target="_blank" rel="noopener">How your program works &#8599;</a>':'')
     +renderWeekGlance()
     +'<div class="hv2-status"><span class="hv2-sdot '+st.cls+'"></span><div style="flex:1;min-width:0"><div class="hv2-st">'+st.t+'</div>'
-      +'<div class="hv2-bars">'+st.bars.map(function(b){return '<div class="hv2-bar"><span>'+b.l+'</span><div class="hv2-track"><i class="'+(b.pc>1.15?'hi':b.behind?'lo':'')+'" style="width:'+Math.min(100,b.pc*100).toFixed(0)+'%"></i><s style="left:'+(st.pace*100).toFixed(0)+'%"></s></div></div>'}).join('')+'</div>'
+      +'<div class="hv2-bars">'+st.bars.map(function(b){return '<div class="hv2-bar"><span>'+b.l+'</span><div class="hv2-track"><i class="'+(b.pc>zoneCut().hi?'hi':b.behind?'lo':'')+'" style="width:'+Math.min(100,b.pc*100).toFixed(0)+'%"></i><s style="left:'+(st.pace*100).toFixed(0)+'%"></s></div></div>'}).join('')+'</div>'
       +(st.topup?'<div class="hv2-topup">'+ciEsc(st.topup)+'</div>':'')
       +'<div class="hv2-ss">'+[st.s,plan,(weeksOut!==null?(weeksOut===0?ciEsc(tName)+' this week. Stay sharp, stay fresh.':ciEsc(tName)+' in '+weeksOut+' week'+(weeksOut===1?'':'s')+'.'):'')].filter(Boolean).join(' ')+'</div>'
       +'<div class="hv2-sacts"><button class="hv2-rx" onclick="homePrescription()">Get Prescription</button><button class="hv2-load" onclick="switchTab(\'load\',null)">See load →</button></div></div></div>'
