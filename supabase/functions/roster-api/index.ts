@@ -28,6 +28,36 @@ async function keyOk(given: string) {
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
+// Team load reference (Dec 2026): median Frisbee Track load per team training night (ISO weekday) and per F&C
+// session from the last 28 days. A night or session is only reported once 3+ logs exist. Players are scored
+// against their team's full week built from these (see the app's targetFor).
+const REF_M = ['dist', 'hsr', 'vhsr', 'acc', 'hacc', 'dec', 'hdec', 'acl', 'dur'];
+function median(a: number[]) { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+function loadRef(rows: any[]) {
+  const since = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), today = new Date().toISOString().slice(0, 10);
+  const groups: Record<string, any[]> = {};
+  for (const x of rows) {
+    const d = x || {}, date = String(d.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < since || date > today || d.type !== 'training') continue;
+    const label = String(d.label || '');
+    let k: string | null;
+    if (/Speed Day/i.test(label)) k = 'fc:speed';
+    else if (/Acceleration Day/i.test(label)) k = 'fc:accel';
+    else if (/^(RTR|rehab)/i.test(label) || (+d.dur || 0) < 30) k = null; // rehab and partial logs (e.g. warm-up only)
+    else k = 'night:' + (((new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1);
+    if (k) (groups[k] = groups[k] || []).push(d);
+  }
+  const out: any = { nights: {}, fc: {}, since };
+  for (const [k, g] of Object.entries(groups)) {
+    if (g.length < 3) continue;
+    const v: any = { n: g.length };
+    for (const m of REF_M) v[m] = Math.round(median(g.map((d) => +d[m] || 0)));
+    const [kind, key] = k.split(':');
+    (kind === 'night' ? out.nights : out.fc)[key] = v;
+  }
+  return out;
+}
+
 function pick(row: Record<string, unknown>, fields = CLIENT_FIELDS) {
   const out: Record<string, unknown> = {};
   for (const k of fields) if (k in row) out[k] = row[k] === '' ? null : row[k];
@@ -104,12 +134,15 @@ Deno.serve(async (req) => {
         const idl = [...ids];
         const today = new Date().toISOString().slice(0, 10);
         const [kv, us, tr] = await Promise.all([
-          db.from('user_kv').select('user_id,value').eq('key', 'context').in('user_id', idl),
+          db.from('user_kv').select('user_id,key,value').in('key', ['context', 'gym_done']).in('user_id', idl),
           db.from('user_settings').select('user_id,tournament_date,tournament_name').in('user_id', idl),
           db.from('tournaments').select('user_id,name,date').in('user_id', idl).gte('date', today).order('date'),
         ]);
         for (const id of idl) athletes[id] = { context: undefined, tournament: null };
-        (kv.data || []).forEach((r: any) => { athletes[r.user_id].context = r.value; });
+        (kv.data || []).forEach((r: any) => {
+          if (r.key === 'context') athletes[r.user_id].context = r.value;
+          else if (r.key === 'gym_done') { try { (athletes[r.user_id] as any).gymDone = JSON.parse(r.value) || {}; } catch { /* ignore */ } }
+        });
         (tr.data || []).forEach((r: any) => { if (!athletes[r.user_id].tournament) athletes[r.user_id].tournament = { name: r.name, date: r.date }; });
         (us.data || []).forEach((r: any) => {
           if (!athletes[r.user_id].tournament && r.tournament_date && r.tournament_date >= today)
@@ -117,9 +150,25 @@ Deno.serve(async (req) => {
         });
       }
       // F&C phase: per team (team_settings) and per 1-on-1 client (user_kv fc_phase)
-      const ts = await db.from('team_settings').select('team_key,fc_phase');
+      const ts = await db.from('team_settings').select('*');
       const teamSettings: Record<string, string | null> = {};
-      (ts.data || []).forEach((r: any) => { teamSettings[r.team_key] = r.fc_phase; });
+      const teamBands: Record<string, Record<string, string>> = {};
+      (ts.data || []).forEach((r: any) => { teamSettings[r.team_key] = r.fc_phase; teamBands[r.team_key] = r.week_bands || {}; });
+      // Team load reference, refreshed on every Hub load and stored for the app (team_settings.load_ref)
+      const teamRefs: Record<string, any> = {};
+      const allCodes = codes.map((k: any) => ({ code: String(k.code).toUpperCase(), team_key: k.team_key })).concat(extraCodes.map((k) => ({ code: k.code, team_key: k.team_key })));
+      const keyMembers: Record<string, Set<string>> = {};
+      for (const [code, arr] of Object.entries(teamMembers)) {
+        const tk = allCodes.find((k) => k.code === code)?.team_key;
+        if (!tk || tk === 'dbsp') continue;
+        arr.forEach((u) => (keyMembers[tk] = keyMembers[tk] || new Set()).add(u));
+      }
+      for (const [tk, mem] of Object.entries(keyMembers)) {
+        teamRefs[tk] = loadRef((sessions as any[]).filter((x) => mem.has(x.user_id)).map((x) => x.data));
+        if ((ts.data || []).some((r: any) => r.team_key === tk && 'load_ref' in r)) {
+          await db.from('team_settings').update({ load_ref: teamRefs[tk] }).eq('team_key', tk);
+        }
+      }
       const clientPhases: Record<string, string> = {};
       const clientIds = rows.filter((x: any) => x.app_user_id).map((x: any) => x.app_user_id);
       if (clientIds.length) {
@@ -147,7 +196,7 @@ Deno.serve(async (req) => {
         }
         checkins = ci.data || [];
       }
-      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases });
+      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases, teamBands, teamRefs });
     }
     if (action === 'save') {
       const row = pick(body.client || {});
@@ -243,6 +292,18 @@ Deno.serve(async (req) => {
         if (r.error) throw r.error;
       }
       return json({ ok: true });
+    }
+    if (action === 'week_bands') {
+      // Coach-set band per week for a team: { "2026-11-30": "high", ... } (Monday ISO dates). Omitted weeks follow the auto plan.
+      const tk = String(body.team_key || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30);
+      if (!tk) return json({ error: 'Team required' }, 400);
+      const wb: Record<string, string> = {};
+      for (const [k, v] of Object.entries(body.week_bands || {})) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && ['low', 'moderate', 'high', 'maintenance'].includes(String(v))) wb[k] = String(v);
+      }
+      const r = await db.from('team_settings').upsert({ team_key: tk, week_bands: wb, updated_at: new Date().toISOString() }, { onConflict: 'team_key' });
+      if (r.error) throw r.error;
+      return json({ ok: true, week_bands: wb });
     }
     if (action === 'dismiss' || action === 'undismiss') {
       const key = String(body.key || '').slice(0, 200);
