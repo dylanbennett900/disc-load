@@ -282,6 +282,17 @@ main.wide{max-width:1400px}
 .cal-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .cal-ahead{border-left:1px solid var(--bd);padding-left:14px}.cal-ahead .cal-t{width:118px}.cal-ahead .cal-t b{display:block;color:var(--navy-deep);font-weight:700}
 @media(max-width:520px){.cal-cols{grid-template-columns:1fr;gap:4px}.cal-ahead{border-left:0;padding-left:0;border-top:1px solid var(--bd);padding-top:4px}}
+.nyg{border-radius:9px;padding:2px 10px 4px;margin-top:8px}
+.nyg-h{display:flex;align-items:center;gap:8px;padding:6px 0 2px;font:700 10px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.nyg-h b{font-weight:700}.nyg-h span{border-radius:9px;padding:1px 7px;font-size:10px}
+.nyg .nyr{margin-left:-10px}.nyg .nyg-h+.nyr{border-top:0}
+.nyg.nig{background:rgba(214,58,47,.06)}.nyg.nig .nyg-h{color:var(--red)}.nyg.nig .nyg-h span{background:rgba(214,58,47,.14)}
+.nyg.prog{background:rgba(0,212,255,.08)}.nyg.prog .nyg-h{color:var(--cyan-dk)}.nyg.prog .nyg-h span{background:rgba(0,212,255,.18)}
+.nyg.prog .nyr{border-left-color:var(--cyan-dk)}.nyg.prog .nyr.red{border-left-color:var(--navy-deep)}
+.nyg.load{background:rgba(255,180,0,.08)}.nyg.load .nyg-h{color:#8a5c00}.nyg.load .nyg-h span{background:rgba(255,180,0,.2)}
+.nyg.quiet{background:var(--sf2)}.nyg.quiet .nyg-h{color:var(--t3)}.nyg.quiet .nyg-h span{background:var(--bg2)}
+.nyg.quiet .nyr{border-left-color:var(--t4)}
+.nyg.prog .nyr,.nyg.quiet .nyr{color:var(--navy-deep)}.nyg.prog .nyr.red .mr-b>span:first-child{font-weight:700}
 </style>
 </head>
 <body>
@@ -1169,9 +1180,13 @@ function renderToday(){
   var ny=needsYou();NY_LAST=ny;var reds=ny.filter(function(x){return x.sev==='red'}).length;
   var d=new Date();
   var h='<div class="t-hello"><b>'+d.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'short'})+'</b><span>'+(ny.length?ny.length+' client item'+(ny.length>1?'s':'')+(reds?', '+reds+' urgent':''):'Clients all clear')+'</span></div>';
+  var NYG=[{k:'nig',l:'Niggles',c:'nig'},{k:'prog',l:'Programming',c:'prog'},{k:'spike',l:'Load',c:'load'},{k:'tourn',l:'Tournaments',c:'load'},{k:'quiet',l:'Gone quiet',c:'quiet'}];
   var nyH='<section class="tb ny"><div class="tb-h"><b>Needs you</b><span>'+ny.length+'</span></div>'
-    +(ny.length?ny.map(function(x,i){return '<div class="nyr '+x.sev+'"><button class="tick" title="Clear until it triggers again" onclick="dismissNYi('+i+')"></button>'
-      +'<div class="mr-b" onclick="'+x.open+'"><span>'+esc(x.t)+'</span><span class="mr-m"><i class="cl'+(x.isTeam?' tm':'')+'">'+esc(x.who)+'</i>'+(x.team?'<i class="st">'+esc(x.team)+'</i>':'')+'<i>'+esc(x.sub)+'</i></span></div></div>'}).join('')
+    +(ny.length?NYG.map(function(g){
+        var rows=ny.map(function(x,i){return{x:x,i:i}}).filter(function(o){return o.x.cat===g.k});if(!rows.length)return '';
+        return '<div class="nyg '+g.c+'"><div class="nyg-h"><b>'+g.l+'</b><span>'+rows.length+'</span></div>'
+          +rows.map(function(o){var x=o.x;return '<div class="nyr '+x.sev+'"><button class="tick" title="Clear until it triggers again" onclick="dismissNYi('+o.i+')"></button>'
+          +'<div class="mr-b" onclick="'+x.open+'"><span>'+esc(x.t)+'</span><span class="mr-m"><i class="cl'+(x.isTeam?' tm':'')+'">'+esc(x.who)+'</i>'+(x.team?'<i class="st">'+esc(x.team)+'</i>':'')+'<i>'+esc(x.sub)+'</i></span></div></div>'}).join('')+'</div>'}).join('')
       :'<div class="tb-empty">Nothing from clients or teams. Programs, niggles and logging are all on track.</div>')+'</section>';
   var act=clients.filter(function(c){return c.status==='active'});
   var chips='<section class="tb"><div class="tb-h"><b>Clients</b><span>'+act.filter(function(c){return kindOf(c)!=='team'}).length+' active</span></div><div class="cchips">'
