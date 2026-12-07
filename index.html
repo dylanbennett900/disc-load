@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Frisbee Track</title>
 <link rel="manifest" href="/disc-load/manifest.json">
 <meta name="theme-color" content="#059669">
@@ -155,8 +155,8 @@ input,select{font-family:inherit;outline:none}
 .paywall-gate-sub{font-size:12px;color:var(--t3);line-height:1.5;max-width:240px}
 .paywall-gate-btn{margin-top:6px;padding:11px 24px;border-radius:20px;background:linear-gradient(135deg,var(--green),#0284c7);color:#fff;font-size:13px;font-weight:800;font-family:var(--display);letter-spacing:.5px;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(5,150,105,0.25);-webkit-tap-highlight-color:transparent}
 /* ── BOTTOM NAV ── */
-.bnav{position:fixed;bottom:0;left:0;right:0;z-index:60;background:#fff;border-top:1px solid var(--bd);display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 20px rgba(15,23,42,0.08)}
-.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px;border:none;background:transparent;color:var(--t4);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .15s;min-height:56px;position:relative;min-width:0}
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:60;background:#fff;border-top:1px solid var(--bd);display:flex;align-items:stretch;padding-bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(15,23,42,0.08)}
+.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px;border:none;background:transparent;color:var(--t4);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .15s;min-height:60px;position:relative;min-width:0}
 .bnav-btn.on{color:var(--green)}
 .bnav-btn svg{flex-shrink:0;transition:transform .15s}
 .bnav-btn:active svg{transform:scale(0.88)}
@@ -164,7 +164,7 @@ input,select{font-family:inherit;outline:none}
 .bnav-pip{position:absolute;top:7px;width:4px;height:4px;border-radius:50%;background:var(--green);opacity:0;transition:opacity .2s}
 .bnav-btn.on .bnav-pip{opacity:1}
 /* More drawer */
-.more-drawer{position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--sf);border-top:1.5px solid var(--bd2);border-radius:20px 20px 0 0;padding:16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom) + 56px);box-shadow:0 -8px 32px rgba(15,23,42,0.14);transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+.more-drawer{position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--sf);border-top:1.5px solid var(--bd2);border-radius:20px 20px 0 0;padding:16px 16px;padding-bottom:calc(16px + max(12px,env(safe-area-inset-bottom)) + 60px);box-shadow:0 -8px 32px rgba(15,23,42,0.14);transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
 .more-drawer.open{transform:translateY(0)}
 .more-drawer-handle{width:36px;height:4px;border-radius:2px;background:var(--bd2);margin:0 auto 16px}
 .more-drawer-title{font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--t4);margin-bottom:12px;font-family:var(--display)}
@@ -179,12 +179,12 @@ input,select{font-family:inherit;outline:none}
 /* Legacy tab refs (unused but kept for JS compat) */
 .tabs{display:none}
 .tab{display:none}
-#content{padding:16px;padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+#content{padding:16px;padding-bottom:calc(150px + max(12px,env(safe-area-inset-bottom)))}
 .subnav{display:flex;gap:6px;margin:-4px 0 14px;overflow-x:auto;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
 .subnav-btn{flex:0 0 auto;padding:7px 14px;border-radius:20px;border:1.5px solid var(--bd2);background:#fff;color:var(--t3);font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);cursor:pointer;display:inline-flex;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
 .subnav-btn.on{background:var(--green);border-color:var(--green);color:#fff}
-.fab-log{position:fixed;right:16px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:58;display:flex;align-items:center;gap:6px;padding:12px 18px;border:none;border-radius:28px;background:var(--green);color:#fff;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);box-shadow:0 6px 20px rgba(5,150,105,0.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fab-log{position:fixed;right:16px;bottom:calc(72px + max(12px,env(safe-area-inset-bottom)));z-index:58;display:flex;align-items:center;gap:6px;padding:12px 18px;border:none;border-radius:28px;background:var(--green);color:#fff;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);box-shadow:0 6px 20px rgba(5,150,105,0.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fab-log.hide{display:none}
 .hdr-coach{display:none;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--bd2);background:#fff;color:var(--t2);cursor:pointer;margin-left:4px;padding:0}
 .hdr-coach.show{display:inline-flex}
@@ -1093,6 +1093,7 @@ button.hw-pill{cursor:pointer;font-family:inherit}
     <div class="tbtns">
       <button class="tbtn on" id="tb-game" onclick="setType('game')">🏆 Game</button>
       <button class="tbtn" id="tb-training" onclick="setType('training')">🏃 Training</button>
+      <button class="tbtn" id="tb-camp" onclick="setType('camp')">⛺ Camp</button>
       <button class="tbtn" id="tb-fc" onclick="setType('fc')" style="display:none">⚡ F&amp;C</button>
       <button class="tbtn" id="tb-rtr" onclick="setType('rtr')" style="display:none">🦵 RTR</button>
     </div>
@@ -1112,6 +1113,20 @@ button.hw-pill{cursor:pointer;font-family:inherit}
       <div style="font-size:9px;color:var(--t3);letter-spacing:.8px;text-transform:uppercase;margin:4px 0 6px;font-weight:700">What gets logged</div>
       <div id="fc-rows"></div>
       <div id="fc-prev" style="margin-top:10px;padding:9px 12px;border-radius:var(--radius-sm);background:var(--sf3);border:1px solid var(--bd2);font-size:11px;color:var(--t2)"></div>
+    </div>
+    <div id="fw-camp" style="display:none">
+      <div style="font-size:10px;color:var(--t3);font-weight:700;letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px">Training camp · 2 blocks a day, about 2 hours each</div>
+      <div class="dbsp-phase-tabs" id="camp-len">
+        <button class="dbsp-phase-btn" data-len="1" onclick="setCampLen(1)">1 day</button>
+        <button class="dbsp-phase-btn on" data-len="2" onclick="setCampLen(2)">2 days</button>
+      </div>
+      <div class="fgrid" style="margin-top:10px">
+        <div class="ff"><label>Label</label><input type="text" id="flabel-camp" placeholder="e.g. Sunder camp"></div>
+        <div class="ff"><label>Start date</label><input type="date" id="fdate-camp" onchange="renderCampForm()"></div>
+      </div>
+      <div style="font-size:9px;color:var(--t3);letter-spacing:.8px;text-transform:uppercase;margin:4px 0 6px;font-weight:700">Blocks you did</div>
+      <div id="camp-rows"></div>
+      <div id="camp-prev" style="margin-top:10px;padding:9px 12px;border-radius:var(--radius-sm);background:var(--sf3);border:1px solid var(--bd2);font-size:11px;color:var(--t2)"></div>
     </div>
     <div id="fw-game">
       <div class="fgrid">
@@ -1581,6 +1596,14 @@ var MAS_DRILLS={
 };
 
 // ── DRILL SELECT OPTIONS ──
+// ── TRAINING CAMP BLOCKS ──
+// Per 2-hour block, from Dyl's GPS: 3 Sat/Sun camps (May, Jun, Jul 2026), 2 blocks a day.
+// Conservatively scaled to Frisbee Track units: halfway between raw GPS and the app/GPS ratio of a
+// logged Sunder team night (Dec 2026), capped at 1.2x. dist 1.14, hsr 1.13, vhsr 1.15, acc/dec 1.10, hacc/hdec 1.2, acl 0.93.
+var CAMP_BLOCKS={
+  camp_d1:{label:"Camp Day 1 block",dur:120,dist:5665,hsr:1000,vhsr:114,acc:51,hacc:6.8,dec:22.4,hdec:3.2,acl:1374},
+  camp_d2:{label:"Camp Day 2 block",dur:120,dist:5520,hsr:882,vhsr:88,acc:44,hacc:4.2,dec:19.2,hdec:3.2,acl:1332}
+};
 var DRILL_OPTS=(function(){
   var opt=function(k,lbl){return'<option value="'+k+'">'+lbl+'</option>';};
   var o='';
@@ -1594,6 +1617,8 @@ var DRILL_OPTS=(function(){
   ['c_jrun','c_ndrill','c_speedgrid','c_boxdrill','c_mungo','c_shortaccel','c_zdrill','c_shuttles'].forEach(function(k){o+=opt(k,COND_DRILLS[k].label);});
   o+='<optgroup label="── Conditioning ──"></optgroup>';
   Object.keys(MAS_DRILLS).forEach(function(k){o+=opt(k,MAS_DRILLS[k].label);});
+  o+='<optgroup label="── Training camp (blocks) ──"></optgroup>';
+  Object.keys(CAMP_BLOCKS).forEach(function(k){o+=opt(k,CAMP_BLOCKS[k].label);});
   return o;
 })();
 
@@ -1659,6 +1684,7 @@ function getDrillType(dk){
   if(DRILLS[dk])return DRILLS[dk].inputType||'mins';
   if(COND_DRILLS[dk])return'reps';
   if(MAS_DRILLS[dk])return MAS_DRILLS[dk].inputType||'mas';
+  if(CAMP_BLOCKS[dk])return'blocks';
   return'mins';
 }
 function drillLoad(dk,val1,val2){
@@ -1703,6 +1729,13 @@ function drillLoad(dk,val1,val2){
       acc:Math.round(totalDist2/100*m.acc_per100),hacc:Math.round(totalDist2/100*m.acc_per100*.3),
       dec:Math.round(totalDist2/100*m.acc_per100*.55),hdec:Math.round(totalDist2/100*m.acc_per100*.16),
       acl:Math.round(totalDist2*.18)};
+  }
+  if(CAMP_BLOCKS[dk]){
+    var cb=CAMP_BLOCKS[dk],b=val1;
+    return{dk:dk,inputType:'blocks',blocks:b,durMin:b*cb.dur,
+      dist:Math.round(b*cb.dist),hsr:Math.round(b*cb.hsr),vhsr:Math.round(b*cb.vhsr),
+      acc:Math.round(b*cb.acc),hacc:Math.round(b*cb.hacc),
+      dec:Math.round(b*cb.dec),hdec:Math.round(b*cb.hdec),acl:Math.round(b*cb.acl)};
   }
   return{dk:dk,inputType:'mins',durMin:val1,dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,acl:0};
 }
@@ -3899,6 +3932,9 @@ function setType(t){
   var fb=document.getElementById("tb-fc");if(fb)fb.className="tbtn"+(t==="fc"?" on":"");
   var fw=document.getElementById("fw-fc");if(fw)fw.style.display=t==="fc"?"block":"none";
   var rb=document.getElementById("tb-rtr");if(rb)rb.className="tbtn"+(t==="rtr"?" on":"");
+  var cbt=document.getElementById("tb-camp");if(cbt)cbt.className="tbtn"+(t==="camp"?" on":"");
+  var cw=document.getElementById("fw-camp");if(cw)cw.style.display=t==="camp"?"block":"none";
+  if(t==="camp"){var dc=document.getElementById("fdate-camp");if(dc&&!dc.value)dc.value=srDateKey();renderCampForm();}
   var rw=document.getElementById("fw-rtr");if(rw)rw.style.display=t==="rtr"?"block":"none";
   if(t==="rtr"){if(rtrLogIdx===null)rtrLogIdx=rtrNextIdx();var dr=document.getElementById("fdate-rtr");if(dr&&!dr.value)dr.value=srDateKey();renderRTRLogForm();}
   if(t==="training"&&!document.getElementById("drill-rows").children.length)addDrillRow();
@@ -3984,6 +4020,7 @@ function drillInputHtml(dk){
   var t=getDrillType(dk);
   if(t==='points')return'<input type="number" class="di1" value="6" min="1" max="25" oninput="updatePreview()"><span class="dmin">pts</span>';
   if(t==='reps')return'<input type="number" class="di1" value="8" min="1" max="50" oninput="updatePreview()"><span class="dmin">reps</span>';
+  if(t==='blocks')return'<input type="number" class="di1" value="2" min="1" max="2" oninput="updatePreview()"><span class="dmin">blocks</span>';
   if(t==='reps_fixed')return'<input type="number" class="di1" value="3" min="1" max="20" oninput="updatePreview()"><span class="dmin">reps</span>';
   if(t==='mas')return'<input type="number" class="di1" value="16" min="1" max="60" oninput="updatePreview()"><span class="dmin">×</span><input type="number" class="di2" value="85" min="10" max="400" oninput="updatePreview()" style="width:50px"><span class="dmin">m</span>';
   return'<input type="number" class="di1" value="20" min="1" max="180" oninput="updatePreview()"><span class="dmin">min</span>';
@@ -4025,7 +4062,41 @@ function updatePreview(){
     +"VHSR <b style='color:var(--amber)'>"+tot.vhsr+"m</b>";
 }
 
+// ── Training camp logging: 1 or 2 days, one session per day, scaled by blocks done ──
+var campLen=2,campBlocks=[[true,true],[true,true]];
+function setCampLen(n){campLen=n;document.querySelectorAll('#camp-len .dbsp-phase-btn').forEach(function(b){b.classList.toggle('on',+b.dataset.len===n)});renderCampForm();}
+function campDate(i){var v=document.getElementById('fdate-camp').value;if(!v)return'';var d=new Date(v+'T00:00:00');d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toggleCampBlock(day,b){campBlocks[day][b]=!campBlocks[day][b];renderCampForm();}
+function campDays(){var out=[];for(var i=0;i<campLen;i++){var n=campBlocks[i].filter(Boolean).length;if(n)out.push({i:i,dk:'camp_d'+(i+1),blocks:n,date:campDate(i)});}return out;}
+function renderCampForm(){
+  var el=document.getElementById('camp-rows');if(!el)return;
+  var dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],h='';
+  for(var i=0;i<campLen;i++){
+    var dt=campDate(i),dl=dt?dn[new Date(dt+'T00:00:00').getDay()]+' '+dt.slice(8)+'/'+dt.slice(5,7):'';
+    h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="width:92px;font-size:12px;font-weight:700;color:var(--t2)">Day '+(i+1)+(dl?' <span style="font-weight:400;color:var(--t3)">'+dl+'</span>':'')+'</div>';
+    for(var b=0;b<2;b++){var on=campBlocks[i][b];
+      h+='<button onclick="toggleCampBlock('+i+','+b+')" style="padding:6px 12px;border-radius:7px;font-size:11px;font-weight:700;border:1.5px solid '+(on?'var(--green)':'var(--bd2)')+';background:'+(on?'rgba(5,150,105,.12)':'transparent')+';color:'+(on?'var(--green)':'var(--t3)')+'">'+(on?'✓ ':'')+'Block '+(b+1)+'</button>';}
+    h+='</div>';
+  }
+  el.innerHTML=h;
+  var t={dist:0,hsr:0,vhsr:0,acc:0,dur:0},ds=campDays();
+  ds.forEach(function(d){var l=drillLoad(d.dk,d.blocks);t.dist+=l.dist;t.hsr+=l.hsr;t.vhsr+=l.vhsr;t.acc+=l.acc;t.dur+=l.durMin;});
+  document.getElementById('camp-prev').innerHTML=ds.length?'<b style="color:var(--t2)">'+(ds.length>1?'Camp total':'Total')+': </b>'+Math.round(t.dur/60*10)/10+' h · Dist <b style="color:var(--cyan)">'+(t.dist/1000).toFixed(1)+' km</b> · HSR <b style="color:var(--green)">'+t.hsr+' m</b> · VHSR <b style="color:var(--amber)">'+t.vhsr+' m</b> · Accels <b style="color:var(--purple)">'+t.acc+'</b>'+(ds.length>1?'<div style="margin-top:4px;color:var(--t3)">Logged as one session per day</div>':''):'Tick at least one block';
+}
+async function addCamp(){
+  var ds=campDays();if(!ds.length){showSave('error','Tick at least one block');return;}
+  if(!document.getElementById('fdate-camp').value){showSave('error','Pick a start date');return;}
+  var lbl=document.getElementById('flabel-camp').value.trim()||'Training camp',made=[];
+  ds.forEach(function(d){
+    var s=makeTraining(lbl+(campLen>1?' · Day '+(d.i+1):''),[{dk:d.dk,val1:d.blocks}],d.date);
+    sessions.push(s);made.push(s);
+  });
+  document.getElementById('flabel-camp').value='';campBlocks=[[true,true],[true,true]];
+  toggleForm();renderAll();
+  for(var k=0;k<made.length;k++)await saveSession(made[k]);
+}
 async function addSession(){
+  if(sType==="camp")return addCamp();
   var newSession;
   if(sType==="game"){
     var lbl=document.getElementById("flabel").value.trim();
@@ -4368,7 +4439,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='5 Dec 10:35';
+var FT_BUILD='8 Dec 10:04';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
