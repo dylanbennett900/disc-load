@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Frisbee Track</title>
 <link rel="manifest" href="/disc-load/manifest.json">
 <meta name="theme-color" content="#059669">
@@ -155,8 +155,8 @@ input,select{font-family:inherit;outline:none}
 .paywall-gate-sub{font-size:12px;color:var(--t3);line-height:1.5;max-width:240px}
 .paywall-gate-btn{margin-top:6px;padding:11px 24px;border-radius:20px;background:linear-gradient(135deg,var(--green),#0284c7);color:#fff;font-size:13px;font-weight:800;font-family:var(--display);letter-spacing:.5px;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(5,150,105,0.25);-webkit-tap-highlight-color:transparent}
 /* ── BOTTOM NAV ── */
-.bnav{position:fixed;bottom:0;left:0;right:0;z-index:60;background:#fff;border-top:1px solid var(--bd);display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 20px rgba(15,23,42,0.08)}
-.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px;border:none;background:transparent;color:var(--t4);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .15s;min-height:56px;position:relative;min-width:0}
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:60;background:#fff;border-top:1px solid var(--bd);display:flex;align-items:stretch;padding-bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(15,23,42,0.08)}
+.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px;border:none;background:transparent;color:var(--t4);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .15s;min-height:60px;position:relative;min-width:0}
 .bnav-btn.on{color:var(--green)}
 .bnav-btn svg{flex-shrink:0;transition:transform .15s}
 .bnav-btn:active svg{transform:scale(0.88)}
@@ -164,7 +164,7 @@ input,select{font-family:inherit;outline:none}
 .bnav-pip{position:absolute;top:7px;width:4px;height:4px;border-radius:50%;background:var(--green);opacity:0;transition:opacity .2s}
 .bnav-btn.on .bnav-pip{opacity:1}
 /* More drawer */
-.more-drawer{position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--sf);border-top:1.5px solid var(--bd2);border-radius:20px 20px 0 0;padding:16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom) + 56px);box-shadow:0 -8px 32px rgba(15,23,42,0.14);transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+.more-drawer{position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--sf);border-top:1.5px solid var(--bd2);border-radius:20px 20px 0 0;padding:16px 16px;padding-bottom:calc(16px + max(12px,env(safe-area-inset-bottom)) + 60px);box-shadow:0 -8px 32px rgba(15,23,42,0.14);transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
 .more-drawer.open{transform:translateY(0)}
 .more-drawer-handle{width:36px;height:4px;border-radius:2px;background:var(--bd2);margin:0 auto 16px}
 .more-drawer-title{font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--t4);margin-bottom:12px;font-family:var(--display)}
@@ -179,12 +179,12 @@ input,select{font-family:inherit;outline:none}
 /* Legacy tab refs (unused but kept for JS compat) */
 .tabs{display:none}
 .tab{display:none}
-#content{padding:16px;padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+#content{padding:16px;padding-bottom:calc(150px + max(12px,env(safe-area-inset-bottom)))}
 .subnav{display:flex;gap:6px;margin:-4px 0 14px;overflow-x:auto;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
 .subnav-btn{flex:0 0 auto;padding:7px 14px;border-radius:20px;border:1.5px solid var(--bd2);background:#fff;color:var(--t3);font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);cursor:pointer;display:inline-flex;align-items:center;gap:5px;-webkit-tap-highlight-color:transparent}
 .subnav-btn.on{background:var(--green);border-color:var(--green);color:#fff}
-.fab-log{position:fixed;right:16px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:58;display:flex;align-items:center;gap:6px;padding:12px 18px;border:none;border-radius:28px;background:var(--green);color:#fff;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);box-shadow:0 6px 20px rgba(5,150,105,0.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fab-log{position:fixed;right:16px;bottom:calc(72px + max(12px,env(safe-area-inset-bottom)));z-index:58;display:flex;align-items:center;gap:6px;padding:12px 18px;border:none;border-radius:28px;background:var(--green);color:#fff;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;font-family:var(--display);box-shadow:0 6px 20px rgba(5,150,105,0.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fab-log.hide{display:none}
 .hdr-coach{display:none;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--bd2);background:#fff;color:var(--t2);cursor:pointer;margin-left:4px;padding:0}
 .hdr-coach.show{display:inline-flex}
