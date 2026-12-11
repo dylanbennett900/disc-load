@@ -4439,7 +4439,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='8 Dec 10:04';
+var FT_BUILD='11 Dec 19:47';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
@@ -4707,21 +4707,24 @@ function openPlanner(scope,keep){
   var ft=t.fcTime?t.fcTime.slice():[0,1,2,3,4,5,6].map(function(){return 'am'});
   plDraft={team:team,teamTime:tt,gymTime:gt,fcTime:ft,p:null};
   plDraft.p=t.days?plPlace(t.days):plSuggest(plDraft); // keep the player's current layout (v1 or v2)
+  plDraft.own=!!t.days; // once a player has their own layout, the rules never move it for them
   plDraft.custom=!!one;
   plSel=null;renderPlanner();if(keep)return;
   document.getElementById('wk-overlay').classList.add('open');document.getElementById('wk-sheet').classList.add('open');
 }
-function plToggleTeam(i){var t=plDraft.team,k=t.indexOf(i);if(k>=0){t.splice(k,1);delete plDraft.teamTime[i];}else{t.push(i);t.sort();plDraft.teamTime[i]='pm';}plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+// Rules are suggestions only: changing availability only re-suggests the layout before the player has their own week
+function plResuggest(){if(!plDraft.own)plDraft.p=plSuggest(plDraft);}
+function plToggleTeam(i){var t=plDraft.team,k=t.indexOf(i);if(k>=0){t.splice(k,1);delete plDraft.teamTime[i];}else{t.push(i);t.sort();plDraft.teamTime[i]='pm';}plResuggest();plSel=null;renderPlanner();}
 function plCycleTeam(i){var on=plDraft.team.indexOf(i)>=0;
   if(!on){plToggleTeam(i);return;}              // off -> PM
   if(plDraft.teamTime[i]==='pm'){plFlipTeamTime(i);return;} // PM -> AM
   plToggleTeam(i);}                               // AM -> off
-function plFc(i,v){plDraft.fcTime[i]=v;plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
-function plFlipTeamTime(i){plDraft.teamTime[i]=plDraft.teamTime[i]==='am'?'pm':'am';plDraft.p=plSuggest(plDraft);renderPlanner();}
-function plGym(i,v){plDraft.gymTime[i]=v;plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+function plFc(i,v){plDraft.fcTime[i]=v;plResuggest();plSel=null;renderPlanner();}
+function plFlipTeamTime(i){plDraft.teamTime[i]=plDraft.teamTime[i]==='am'?'pm':'am';plResuggest();renderPlanner();}
+function plGym(i,v){plDraft.gymTime[i]=v;plResuggest();plSel=null;renderPlanner();}
 function plPick(k){plSel=plSel===k?null:k;renderPlanner();}
-function plMove(k,i){plDraft.p[k]=i;plSel=null;renderPlanner();}
-function plReset(){plDraft.p=plSuggest(plDraft);plSel=null;renderPlanner();}
+function plMove(k,i){plDraft.p[k]=i;plDraft.own=true;plSel=null;renderPlanner();}
+function plReset(){plDraft.p=plSuggest(plDraft);plDraft.own=false;plSel=null;renderPlanner();}
 function renderPlanner(){
   var s=document.getElementById('wk-sheet');if(!s||!plDraft)return;var d=plDraft,p=d.p,sug=plSuggest(d);
   var iss=plIssues(d,p),issBy={};iss.forEach(function(x){if(x.k)(issBy[x.k]=issBy[x.k]||[]).push(x)});
@@ -4731,7 +4734,7 @@ function renderPlanner(){
   var h='<div class="pf-title">Plan your week</div>'
     +'<div class="pl-seg" style="margin:8px 0 2px;display:flex">'+[['every','Every week'],['this','This week only'],['next','Next week only']].map(function(o){return "<button style='flex:1;padding:8px 4px' class='"+(plScope===o[0]?'on':'')+"' onclick=\"plSetScope('"+o[0]+"')\">"+o[1]+"</button>"}).join('')+'</div>'
     +(plScope!=='every'?'<div class="ci-msg" style="text-align:left;margin:4px 0 0">Week of '+wsD(plScope)+'. Changes here only apply to that week. Your usual week stays the same.'+(d.custom?" <button class='pl-link' onclick='plClearOne()'>Back to my usual week</button>":'')+'</div>':'')
-    +'<div class="pf-sub">'+(onProg?'Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest where everything goes. Tap a session to move it.':'Set when your team trains and when you usually gym, so your week and check-ins line up.')+'</div>';
+    +'<div class="pf-sub">'+(onProg?'Set when you train, when you can run your F&amp;C and when you can gym. We\'ll suggest a layout, then put anything wherever suits you: tap a session, then tap a day.':'Set when your team trains and when you usually gym, so your week and check-ins line up.')+'</div>';
   h+='<div class="pl-grid"'+(onProg?'':' style="grid-template-columns:34px auto auto"')+'><div></div><div class="pl-hd">Team</div>'+(onProg?'<div class="pl-hd">F&amp;C run</div>':'')+'<div class="pl-hd">Gym</div>';
   WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0;
     h+='<div class="pl-dn">'+n+'</div>'
@@ -4746,7 +4749,7 @@ function renderPlanner(){
       var gt=d.gymTime[i],isTeam=d.team.indexOf(i)>=0,chips=[];
       items.forEach(function(k){
         if(k==='team'){chips.push('<span class="pl-chip team">Team '+(d.teamTime[i]==='am'?'AM':'PM')+'</span>');return;}
-        var bad=issBy[k]&&issBy[k].some(function(x){return x.hard}),warn=issBy[k]&&!bad;
+        var bad=false,warn=!!issBy[k]; // suggestions only, never shown as errors
         var tm=PL_GYM[k]?gt:d.fcTime[i];var lbl=HW_SHORT[k]+(tm?' '+tm.toUpperCase():'');
         chips.push("<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+(bad?' bad':warn?' warn':'')+"' onclick=\"event.stopPropagation();plPick('"+k+"')\">"+lbl+"</button>");
       });
@@ -4759,7 +4762,7 @@ function renderPlanner(){
     if(unplaced.length)h+='<div class="pl-un">Not placed: '+unplaced.map(function(k){return "<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+"' onclick=\"plPick('"+k+"')\">"+HW_SHORT[k]+"</button>"}).join('')+'</div>';
     h+='</div>';
     if(plSel)h+='<div class="ci-msg" style="text-align:left">Tap a day to move '+WK_ITEMS[plSel]+'. '+(p[plSel]>=0?"<button class='pl-link' onclick=\"plMove('"+plSel+"',-1)\">Take it out this week</button>":'')+'</div>';
-    if(iss.length)h+='<div class="pl-iss">'+iss.map(function(x){return '<div class="'+(x.hard?'bad':'warn')+'">'+(x.hard?'⚠ ':'· ')+x.msg+'</div>'}).join('')+'<div style="margin-top:4px;color:var(--t3)">You can still save it. These are guides, not rules you have to follow.</div></div>';
+    if(iss.length)h+='<div class="pl-iss"><div style="margin-bottom:4px;color:var(--t2);font-weight:600">Suggestions (optional)</div>'+iss.map(function(x){return '<div class="warn">· '+x.msg+'</div>'}).join('')+'<div style="margin-top:4px;color:var(--t3)">Your week, your call. Save it however it fits your schedule.</div></div>';
     var same=PL_MOVABLE.every(function(k){return p[k]===sug[k]});
     if(!same)h+="<button class='pl-link' style='margin-top:8px' onclick='plReset()'>Use the suggested week</button>";
   }
