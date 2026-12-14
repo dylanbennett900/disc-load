@@ -2158,7 +2158,11 @@ function weeklyTarget(){return targetFor(getCurrentBand());}
 // targets: 100% = team-night medians (from the DBSP Hub, team_settings.load_ref) + the F&C speed and accel days
 // + any conditioning prescribed outside team training. Scaled by the week's band. The coach sets each week's band
 // in the Hub (team_settings.week_bands); weeks he hasn't set follow the auto plan.
-var teamWeekBands={},teamLoadRef=null;
+var teamWeekBands={},teamLoadRef=null,teamWeekPlans={};
+// Coach-set week plans (Dec 2026, e.g. the Christmas break): {monday_iso:{label, nights:['2'], fc:['speed','accel'],
+// cond:false, factor:1}}. nights = team nights on that week (1=Mon..7=Sun), fc = F&C days, cond = conditioning outside
+// training (Rogue MAS), factor = target scale instead of the band. Team training on nights not listed is hidden.
+function teamPlanFor(d){if(!isTeamPlayer())return null;var p=teamWeekPlans[hv2Iso(weekStart(d||new Date()))];return p&&typeof p==='object'?p:null;}
 var BAND_FACTOR={low:0.70,moderate:0.85,high:1.00,maintenance:0.85};
 var TM=['dist','hsr','vhsr','acc','hacc','dec','hdec','acl'];
 function isTeamPlayer(){var k=typeof dbspTeamKey==='function'?dbspTeamKey():null;return !!(k&&k!=='dbsp');}
@@ -2166,25 +2170,27 @@ function teamBandFor(d){if(!isTeamPlayer())return null;var b=teamWeekBands[hv2Is
 function normOn(){return isTeamPlayer()&&!!(teamLoadRef&&teamLoadRef.nights&&Object.keys(teamLoadRef.nights).length);}
 function _addLoad(a,b){TM.forEach(function(k){a[k]=(a[k]||0)+(+b[k]||0)});return a;}
 function _rowsLoad(rows){var t={};rows.forEach(function(r){_addLoad(t,drillLoad(r.dk,r.val1,r.val2))});return t;}
-function teamExpectedWeek(){
+function teamExpectedWeek(d){
   if(!normOn())return null;
-  var e={},R=teamLoadRef,ph=dbspProgram()[myFcPhase()]||dbspProgram().p1;
-  Object.keys(R.nights).forEach(function(k){_addLoad(e,R.nights[k])});
+  var e={},R=teamLoadRef,ph=dbspProgram()[myFcPhase()]||dbspProgram().p1,P=teamPlanFor(d);
+  Object.keys(R.nights).forEach(function(k){if(!P||!P.nights||P.nights.indexOf(k)>=0)_addLoad(e,R.nights[k])});
   var outside=null;
   ['speed','accel'].forEach(function(t){
+    if(P&&P.fc&&P.fc.indexOf(t)<0)return;
     var rows=ph&&ph[t]?dbspBuildLog(ph[t]):[];
     // F&C: team median of logged sessions once 3+ exist, else the prescribed session
     _addLoad(e,(R.fc&&R.fc[t])?R.fc[t]:_rowsLoad(rows.filter(function(r){return r.on!==false})));
     var o=rows.filter(function(r){return r.on===false});if(o.length&&!outside)outside=_rowsLoad(o);
   });
   // conditioning prescribed outside team training (Rogue MAS, 1x a week) counts once
-  if(outside)_addLoad(e,outside);
+  if(outside&&!(P&&P.cond===false))_addLoad(e,outside);
   return e;
 }
-function targetFor(band){
-  var e=teamExpectedWeek();
+function targetFor(band,d){
+  d=d||getSelectedRange().start;
+  var e=teamExpectedWeek(d);
   if(!e)return WT[ctx][band]||WT[ctx]['moderate'];
-  var f=BAND_FACTOR[band]||0.85,t={};TM.forEach(function(k){t[k]=Math.round((e[k]||0)*f)});return t;
+  var P=teamPlanFor(d),f=P&&P.factor?+P.factor:(BAND_FACTOR[band]||0.85),t={};TM.forEach(function(k){t[k]=Math.round((e[k]||0)*f)});return t;
 }
 // Ticked team training with no log counts as the team median for that night
 function imputedTeamLoad(ws,we){
@@ -2280,7 +2286,7 @@ function renderWeekStrip(){
       var mwn="W"+isoWeek(mwS)+" '"+String(isoYear(mwS)).slice(2);
       var mbc=BC2[mb];
       mb=teamBandFor(mwS)||mb;mbc=BC2[mb];
-      var mtgt=targetFor(mb==='moderate'||mb==='high'||mb==='low'?mb:'maintenance');
+      var mtgt=targetFor(mb==='moderate'||mb==='high'||mb==='low'?mb:'maintenance',mwS);
       var mTot={dist:0,hsr:0,vhsr:0,acc:0,acl:0};
       sessions.forEach(function(s){
         if(!s.date)return;
@@ -2324,7 +2330,7 @@ function renderWeekStrip(){
       :isCurrent;
     var wn2="W"+isoWeek(wkS)+" '"+String(isoYear(wkS)).slice(2);
     band=teamBandFor(wkS)||band;bc=BC[band];
-    var tgt2=targetFor(band);
+    var tgt2=targetFor(band,wkS);
     var wkTot={dist:0,hsr:0,vhsr:0,acc:0,acl:0};
     sessions.forEach(function(s){
       var inWk=false;
@@ -3447,7 +3453,7 @@ function renderRoadmap(){
     var wkE=new Date(wkS);wkE.setDate(wkS.getDate()+6);
     var isCurrent=(weeksFromNow===wo-1);
     band=teamBandFor(wkS)||band;bc=BC[band];bg=BG[band];
-    var tgt=targetFor(band);
+    var tgt=targetFor(band,wkS);
     var wn="W"+isoWeek(wkS)+"  '"+String(isoYear(wkS)).slice(2);
 
     var isPastWk=(weeksFromNow>=wo);
@@ -4439,7 +4445,7 @@ function renderSRPanel(){
 }
 
 // ── NEW HOME (beta): week template + Today's jobs ──
-var FT_BUILD='11 Dec 19:47';
+var FT_BUILD='14 Dec 17:08';
 // Rogue: Gym 3 (LB Strength) is optional (Nov 2026)
 function gymOptional(k){return k==='lbs'&&typeof dbspTeamKey==='function'&&dbspTeamKey()==='rogue'}
 var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
@@ -4477,8 +4483,8 @@ async function loadWeekStuff(){
     var tk=typeof dbspTeamKey==='function'?dbspTeamKey():null;
     if(tk){var ts=await sb.from('team_settings').select('fc_phase,tourn_date,tourn_name').eq('team_key',tk).maybeSingle();teamFcPhase=ts.data&&ts.data.fc_phase||null;
       teamTourn=ts.data&&ts.data.tourn_date?{date:ts.data.tourn_date,name:ts.data.tourn_name||'Tournament'}:null;
-      if(tk!=='dbsp'){try{var tb=await sb.from('team_settings').select('week_bands,load_ref').eq('team_key',tk).maybeSingle();
-        if(!tb.error&&tb.data){teamWeekBands=tb.data.week_bands||{};teamLoadRef=tb.data.load_ref||null;}}catch(e){}}
+      if(tk!=='dbsp'){try{var tb=await sb.from('team_settings').select('week_bands,load_ref,week_plans').eq('team_key',tk).maybeSingle();
+        if(!tb.error&&tb.data){teamWeekBands=tb.data.week_bands||{};teamLoadRef=tb.data.load_ref||null;teamWeekPlans=tb.data.week_plans||{};}}catch(e){}}
       // Team tournament from the Hub fills the player's tournament if they haven't set their own (drives the build/peak/taper bands)
       var tdEl=document.getElementById('tourn-date'),tnEl=document.getElementById('tourn-name');
       if(teamTourn&&tdEl&&!tdEl.value&&teamTourn.date>=hv2Iso(new Date())){tdEl.value=teamTourn.date;if(tnEl&&!tnEl.value)tnEl.value=teamTourn.name;}}
@@ -4539,7 +4545,10 @@ function taperWeekFor(date){
   var ws=weekStart(date),tw=weekStart(new Date(t.date+'T12:00:00'));
   return ws.getTime()===tw.getTime()?taperWeek(weekTpl?weekTpl.team:[1,3],t.date):null;
 }
-function itemsFor(date){return visibleItems(itemsForRaw(date))}
+function itemsFor(date){return visibleItems(planFilter(date,itemsForRaw(date)))}
+// Coach week plan: no team training on nights the plan doesn't list (e.g. over the Christmas break)
+function planFilter(date,items){var P=teamPlanFor(date);if(!P||!P.nights||items.indexOf('team')<0)return items;
+  return P.nights.indexOf(String(hv2Dow(date)+1))>=0?items:items.filter(function(k){return k!=='team'});}
 function itemsForRaw(date){
   var iso=hv2Iso(date);
   if(weekOv[iso])return weekOv[iso];
@@ -4882,6 +4891,7 @@ function renderHomeV2(){
   if(tEl&&tEl.value){var wo=Math.ceil((new Date(tEl.value)-weekStart(now))/(7*86400000));if(wo>=0)weeksOut=wo;}
   if(band==='low'&&weeksOut!==null&&weeksOut<=1)bandLbl='Taper week';
   if(taperWeekFor(now))bandLbl='Tournament week';
+  var wp0=teamPlanFor(now);if(wp0&&wp0.label)bandLbl=wp0.label;
   var ti0=tournInfo();if(ti0){tName=ti0.name;weeksOut=Math.max(0,Math.round((weekStart(new Date(ti0.date+'T12:00:00'))-weekStart(now))/(7*86400000)));}
   var jobs=[];
   // carry-over: last night's team training not logged
