@@ -387,7 +387,7 @@ main.wide{max-width:1400px}
 <script>
 var COACH_UID='c0b4da2f-8ee8-4926-8b27-0d095cab8e17';
 var OFFER_LABEL={coaching:'Custom coaching',rehab:'Injury rehab',speed:'Speed sessions',selfserve:'Self-serve'};
-var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={},teamBands={},teamRefs={};
+var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={},teamBands={},teamRefs={},teamPlans={};
 var main=document.getElementById('main');
 
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -471,7 +471,7 @@ async function load(){
   clients=d.clients||[];appUsers=d.users||[];
   notes={};(d.notes||[]).forEach(function(x){(notes[x.client_id]=notes[x.client_id]||[]).push(x)});
   teamMembers=d.teamMembers||{};teamCodes=d.teamCodes||[];todos=d.todos||[];dismissed={};(d.dismissals||[]).forEach(function(k){dismissed[k]=1});
-  var by={};(d.sessions||[]).forEach(function(x){(by[x.user_id]=by[x.user_id]||[]).push(x)});sessBy=by;athletes=d.athletes||{};profiles=d.profiles||{};teamSettings=d.teamSettings||{};clientPhases=d.clientPhases||{};teamBands=d.teamBands||{};teamRefs=d.teamRefs||{};ciBy={};(d.checkins||[]).forEach(function(x){(ciBy[x.user_id]=ciBy[x.user_id]||[]).push(x)});
+  var by={};(d.sessions||[]).forEach(function(x){(by[x.user_id]=by[x.user_id]||[]).push(x)});sessBy=by;athletes=d.athletes||{};profiles=d.profiles||{};teamSettings=d.teamSettings||{};clientPhases=d.clientPhases||{};teamBands=d.teamBands||{};teamRefs=d.teamRefs||{};teamPlans=d.teamPlans||{};ciBy={};(d.checkins||[]).forEach(function(x){(ciBy[x.user_id]=ciBy[x.user_id]||[]).push(x)});
   loads={};
   clients.forEach(function(c){if(c.app_user_id)loads[c.app_user_id]=calcLoad(by[c.app_user_id]||[])});
   Object.keys(teamMembers).forEach(function(k){teamMembers[k].forEach(function(id){if(!loads[id])loads[id]=calcLoad(by[id]||[])})});
@@ -580,7 +580,7 @@ function bandCell(c,tk){
     var wo=c.tournament_date?Math.ceil((parseD(c.tournament_date)-d)/(7*86400000)):null;
     var col={high:'#059669',moderate:'#d97706',low:'#64748b',maintenance:'#0284c7'}[eff]||'#64748b';
     h+='<button class="chip" title="'+(auto?'Auto plan. Tap to set':'Set by you. Tap to change')+'" onclick="event.stopPropagation();cycleBand(\''+tk+'\',\''+k+'\')" style="padding:5px 8px;line-height:1.25;text-align:left;'+(auto?'opacity:.55;border-style:dashed;':'border-color:'+col+';')+'">'
-      +'<span style="display:block;font-size:10px;color:var(--t3)">'+fmtShort(k)+(wo!==null&&wo<=0?' · event':'')+'</span><b style="color:'+col+'">'+esc(bandName(eff,wo))+'</b></button>';});
+      +'<span style="display:block;font-size:10px;color:var(--t3)">'+fmtShort(k)+(wo!==null&&wo<=0?' · event':'')+'</span><b style="color:'+col+'">'+esc((planFor(tk,d)||{}).label||bandName(eff,wo))+'</b></button>';});
   return h+'</div></div>';
 }
 async function cycleBand(tk,k){
@@ -646,13 +646,16 @@ var FC_PRESCRIBED={ // prescribed F&C session loads per team and phase, from the
 };
 var FC_OUTSIDE={rogue:{dist:1248,hsr:836,vhsr:0,acc:6,hacc:2,dec:3,hdec:1}}; // MAS 16 x 78 m, once a week outside team training
 function teamNorm(tk){var R=tk&&tk!=='dbsp'&&teamRefs[tk];return !!(R&&R.nights&&Object.keys(R.nights).length)}
-function teamTarget(tk,band){
-  var R=teamRefs[tk],e={},add=function(x){if(x)FT_METRICS.forEach(function(m){e[m[0]]=(e[m[0]]||0)+num(x[m[0]])})};
-  Object.keys(R.nights).forEach(function(k){add(R.nights[k])});
+// Coach week plans (team_settings.week_plans, e.g. the Christmas break): only the listed team nights and F&C days,
+// cond:false drops outside conditioning, factor replaces the band scaling. Mirrors the app.
+function planFor(tk,ws){var p=(teamPlans[tk]||{})[iso(ws)];return p&&typeof p==='object'?p:null}
+function teamTarget(tk,band,ws){
+  var R=teamRefs[tk],W=ws?planFor(tk,ws):null,e={},add=function(x){if(x)FT_METRICS.forEach(function(m){e[m[0]]=(e[m[0]]||0)+num(x[m[0]])})};
+  Object.keys(R.nights).forEach(function(k){if(!W||!W.nights||W.nights.indexOf(k)>=0)add(R.nights[k])});
   var P=(FC_PRESCRIBED[tk]||{})[teamSettings[tk]||'p1']||{};
-  ['speed','accel'].forEach(function(t){add(R.fc&&R.fc[t]?R.fc[t]:P[t])});
-  add(FC_OUTSIDE[tk]);
-  var f=BAND_FACTOR[band]||0.85,t={};FT_METRICS.forEach(function(m){t[m[0]]=Math.round((e[m[0]]||0)*f)});return t;
+  ['speed','accel'].forEach(function(t){if(W&&W.fc&&W.fc.indexOf(t)<0)return;add(R.fc&&R.fc[t]?R.fc[t]:P[t])});
+  if(!(W&&W.cond===false))add(FC_OUTSIDE[tk]);
+  var f=W&&W.factor?+W.factor:(BAND_FACTOR[band]||0.85),t={};FT_METRICS.forEach(function(m){t[m[0]]=Math.round((e[m[0]]||0)*f)});return t;
 }
 function okCut(norm){return norm?0.8:0.9}
 function ftAnalyse(c){
@@ -663,7 +666,7 @@ function ftAnalyse(c){
   var t=today(),ws0=wkStart(t),weeks=[];
   function weekAt(off){
     var ws=new Date(ws0);ws.setDate(ws.getDate()-7*off);var we=new Date(ws);we.setDate(we.getDate()+7);
-    var band=bandFor(ws,tourn?tourn.date:null,tk),tg=norm?teamTarget(tk,band):FT_WT[ctx][band];
+    var band=bandFor(ws,tourn?tourn.date:null,tk),tg=norm?teamTarget(tk,band,ws):FT_WT[ctx][band];
     var tot={dist:0,hsr:0,vhsr:0,acc:0,hacc:0,dec:0,hdec:0,n:0},sess=[];
     S.forEach(function(x){if(x.d>=ws&&x.d<we){FT_METRICS.forEach(function(m){tot[m[0]]+=x[m[0]]});tot.n++;sess.push(x)}});
     // team training ticked in the app but not logged counts as the team median for that night

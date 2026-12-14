@@ -153,7 +153,8 @@ Deno.serve(async (req) => {
       const ts = await db.from('team_settings').select('*');
       const teamSettings: Record<string, string | null> = {};
       const teamBands: Record<string, Record<string, string>> = {};
-      (ts.data || []).forEach((r: any) => { teamSettings[r.team_key] = r.fc_phase; teamBands[r.team_key] = r.week_bands || {}; });
+      const teamPlans: Record<string, any> = {};
+      (ts.data || []).forEach((r: any) => { teamSettings[r.team_key] = r.fc_phase; teamBands[r.team_key] = r.week_bands || {}; teamPlans[r.team_key] = r.week_plans || {}; });
       // Team load reference, refreshed on every Hub load and stored for the app (team_settings.load_ref)
       const teamRefs: Record<string, any> = {};
       const allCodes = codes.map((k: any) => ({ code: String(k.code).toUpperCase(), team_key: k.team_key })).concat(extraCodes.map((k) => ({ code: k.code, team_key: k.team_key })));
@@ -196,7 +197,7 @@ Deno.serve(async (req) => {
         }
         checkins = ci.data || [];
       }
-      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases, teamBands, teamRefs });
+      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases, teamBands, teamRefs, teamPlans });
     }
     if (action === 'save') {
       const row = pick(body.client || {});
