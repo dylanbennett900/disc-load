@@ -820,6 +820,16 @@ body:has(#panel-dashboard.v2-on.on) #fab-log{display:none!important}
 .pl-un{padding:8px 0;font-size:12px;color:var(--t3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .pl-iss{margin-top:10px;font-size:12px;line-height:1.5}.pl-iss .bad{color:#dc2626}.pl-iss .warn{color:#b45309}
 .pl-row.r3{grid-template-columns:40px 1fr auto}
+.pl-step{display:flex;gap:10px;align-items:center;margin:10px 0 8px;padding:10px 12px;border-radius:10px;background:var(--sf2);font-size:13px;color:var(--t2);line-height:1.4}
+.pl-step.on{background:var(--cyan);color:#fff}.pl-step>div{flex:1}
+.pl-num{flex:none;width:22px;height:22px;border-radius:50%;background:var(--t);color:var(--sf);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.pl-step.on .pl-num{background:#fff;color:var(--cyan)}
+.pl-step.on .pl-x{color:#fff;border-color:rgba(255,255,255,.6)}
+.pl-x{background:none;border:1.5px solid var(--bd2);border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700;color:var(--t3)}
+.pl-week.moving{border-color:var(--cyan);border-width:2px}
+.pl-drop{font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--cyan);border:1.5px dashed var(--cyan);border-radius:10px;padding:3px 8px}
+.pl-drop.sug{color:var(--green);border-color:var(--green)}
+.pl-inl{display:inline-flex;gap:6px;align-items:center}
 .pl-tm{padding:4px 8px;border-radius:10px;border:1.5px dashed var(--bd2);background:none;color:var(--t4);font-size:11px;font-weight:700;white-space:nowrap}
 .pl-tm.on{border:1.5px solid transparent;background:rgba(8,145,178,0.1);color:var(--cyan)}
 .pl-bar{margin-top:8px;padding:10px;border-radius:10px;background:var(--sf2);font-size:12px;color:var(--t2);line-height:1.5}
@@ -4808,8 +4818,15 @@ function renderPlanner(){
   var h='<div class="pf-title">Plan your week</div>'
     +'<div class="pl-seg" style="margin:8px 0 2px;display:flex">'+[['every','Every week'],['this','This week only'],['next','Next week only']].map(function(o){return "<button style='flex:1;padding:8px 4px' class='"+(plScope===o[0]?'on':'')+"' onclick=\"plSetScope('"+o[0]+"')\">"+o[1]+"</button>"}).join('')+'</div>'
     +(plScope!=='every'?'<div class="ci-msg" style="text-align:left;margin:4px 0 0">Week of '+wsD(plScope)+'. Changes here only apply to that week. Your usual week stays the same.'+(d.custom?" <button class='pl-link' onclick='plClearOne()'>Back to my usual week</button>":'')+'</div>':'')
-    +'<div class="pf-sub">'+(onProg?'Tap a session, then tap the day you want it. Tap <b>Team</b> on a day to set training. Green shows our suggested day, but it\'s your call.':'Set when your team trains and when you usually gym, so your week and check-ins line up.')+'</div>';
+    +'<div class="pf-sub">'+(onProg?'Put your sessions wherever suits your week. Green is our suggestion, but it\'s your call.':'Set your team training days and when you usually gym, so your week and check-ins line up.')+'</div>';
   if(!onProg){
+    h+='<div class="pl-week" style="margin-top:10px">';
+    WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0,g=d.gymTime[i];
+      h+="<div class='pl-row r3'><span class='pl-dn'>"+n+"</span><div class='pl-chips'><button class='pl-tm"+(g?' on':'')+"' onclick=\"plGym("+i+","+(g==='am'?"'pm'":g==='pm'?'null':"'am'")+")\">"+(g?'Gym '+g.toUpperCase():'+ Gym')+"</button></div>"
+        +"<button class='pl-tm"+(on?' on':'')+"' onclick='plCycleTeam("+i+")'>"+(on?'Team '+(d.teamTime[i]==='am'?'AM':'PM'):'+ Team')+'</button></div>';});
+    h+='</div>';
+  }
+  if(false){
   h+='<div class="pl-grid"'+(onProg?'':' style="grid-template-columns:34px auto auto"')+'><div></div><div class="pl-hd">Team</div>'+(onProg?'<div class="pl-hd">F&amp;C run</div>':'')+'<div class="pl-hd">Gym</div>';
   WK_DAYS.forEach(function(n,i){var on=d.team.indexOf(i)>=0;
     h+='<div class="pl-dn">'+n+'</div>'
@@ -4820,7 +4837,9 @@ function renderPlanner(){
   h+='</div>';
   }
   if(onProg){
-    h+='<div class="pl-week" style="margin-top:10px">';
+    h+=plSel?'<div class="pl-step on"><span class="pl-num">2</span><div>Now tap the day you want <b>'+WK_ITEMS[plSel]+'</b> on</div><button class="pl-x" onclick="plPick(plSel)">Cancel</button></div>'
+      :'<div class="pl-step"><span class="pl-num">1</span><div>Tap a session to pick it up, then tap the day to drop it on</div></div>';
+    h+='<div class="pl-week'+(plSel?' moving':'')+'">';
     days.forEach(function(items,i){
       var gt=d.gymTime[i],isTeam=d.team.indexOf(i)>=0,chips=[];
       items.forEach(function(k){
@@ -4828,19 +4847,17 @@ function renderPlanner(){
         var bad=false,warn=!!issBy[k]; // suggestions only, never shown as errors
         var tm=PL_GYM[k]?gt:d.fcTime[i];var lbl=HW_SHORT[k]+(tm?' '+tm.toUpperCase():'');
         chips.push("<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+(bad?' bad':warn?' warn':'')+"' onclick=\"event.stopPropagation();plPick('"+k+"')\">"+lbl+"</button>");
+        if(plSel===k)chips.push("<span class='pl-inl' onclick='event.stopPropagation()'>"+seg(tm||'am',[['am','AM'],['pm','PM']],function(v){return "plSetTime('"+k+"','"+v+"')"}).replace('pl-seg','pl-seg c')+"<button class='pl-x' onclick=\"plMove('"+k+"',-1)\">Remove</button></span>");
       });
       var target=!!plSel;
       h+="<div class='pl-row r3"+(target?' tgt':'')+(target&&sug[plSel]===i?' sug':'')+"' onclick='plRowTap("+i+")'><span class='pl-dn'>"+WK_DAYS[i]+"</span><div class='pl-chips'>"
         +(chips.length?chips.join(''):(isTeam?'':'<span class="pl-rest">Rest</span>'))
-        +(target&&sug[plSel]===i&&p[plSel]!==i?'<span class="pl-sugtag">Suggested</span>':'')+'</div>'
+        +(target&&p[plSel]!==i?(sug[plSel]===i?'<span class="pl-drop sug">Suggested · drop here</span>':'<span class="pl-drop">Drop here</span>'):'')+'</div>'
         +"<button class='pl-tm"+(isTeam?' on':'')+"' onclick='event.stopPropagation();plCycleTeam("+i+")'>"+(isTeam?'Team '+(d.teamTime[i]==='am'?'AM':'PM'):'+ Team')+'</button></div>';
     });
     var unplaced=PL_MOVABLE.filter(function(k){return p[k]<0});
-    if(unplaced.length)h+='<div class="pl-un">Not placed: '+unplaced.map(function(k){return "<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+"' onclick=\"plPick('"+k+"')\">"+HW_SHORT[k]+"</button>"}).join('')+'</div>';
+    if(unplaced.length)h+='<div class="pl-un">Not in your week (tap to add): '+unplaced.map(function(k){return "<button class='pl-chip"+(PL_RUN[k]?' run':' gym')+(plSel===k?' sel':'')+"' onclick=\"plPick('"+k+"')\">"+HW_SHORT[k]+"</button>"}).join('')+'</div>';
     h+='</div>';
-    if(plSel){var ci=p[plSel],ct=ci<0?null:(PL_GYM[plSel]?d.gymTime[ci]:d.fcTime[ci]);
-      h+='<div class="pl-bar"><div><b>'+WK_ITEMS[plSel]+'</b>: tap a day to put it there.'+(sug[plSel]>=0&&sug[plSel]!==ci?" Suggested: <button class='pl-link' onclick=\"plMove('"+plSel+"',"+sug[plSel]+")\">"+WK_DAYS_LONG[sug[plSel]]+"</button>":'')+'</div>'
-        +(ci>=0?'<div class="pl-barrow"><span>Time</span>'+seg(ct||'am',[['am','AM'],['pm','PM']],function(v){return "plSetTime('"+plSel+"','"+v+"')"})+"<button class='pl-link' onclick=\"plMove('"+plSel+"',-1)\">Take it out this week</button></div>":'')+'</div>';}
     if(iss.length)h+='<div class="pl-iss"><div style="margin-bottom:4px;color:var(--t2);font-weight:600">Suggestions (optional)</div>'+iss.map(function(x){return '<div class="warn">· '+x.msg+'</div>'}).join('')+'<div style="margin-top:4px;color:var(--t3)">Your week, your call. Save it however it fits your schedule.</div></div>';
     var same=PL_MOVABLE.every(function(k){return p[k]===sug[k]});
     if(!same)h+="<button class='pl-link' style='margin-top:8px' onclick='plReset()'>Use the suggested week</button>";
