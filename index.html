@@ -4762,8 +4762,8 @@ function plMove(k,i){plDraft.p[k]=i;plFillTime(plDraft,k,i);plDraft.own=true;plS
 function plSetTime(k,v){if(!plDirectOn())return;var i=plDraft.p[k];if(i<0)return;if(PL_GYM[k])plDraft.gymTime[i]=v;else plDraft.fcTime[i]=v;plDraft.own=true;renderPlanner();}
 function plRowTap(i){if(plSel)plMove(plSel,i);}
 function plReset(){plDraft.p=plSug(plDraft);plFillAll(plDraft);plDraft.own=false;plSel=null;renderPlanner();}
-// New place-directly planner: coach account only while testing (17 Dec 2026)
-function plDirectOn(){return !!(currentUser&&currentUser.id===COACH_UID)}
+// Place-directly planner (17 Dec 2026)
+function plDirectOn(){return !!currentUser} // live for everyone from 17 Dec 2026
 function renderPlannerOld(){
   var s=document.getElementById('wk-sheet');if(!s||!plDraft)return;var d=plDraft,p=d.p,sug=plSug(d);
   var iss=plIssues(d,p),issBy={};iss.forEach(function(x){if(x.k)(issBy[x.k]=issBy[x.k]||[]).push(x)});
