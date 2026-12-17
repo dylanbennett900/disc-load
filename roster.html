@@ -250,6 +250,9 @@ main.wide{max-width:1400px}
 .nyr .tick{border-color:var(--bd2)}
 .tb-g{border-top:1px solid var(--bd);padding:6px 0 0;margin-top:4px}.tb-g summary{cursor:pointer;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--t3);padding:4px 0}
 .tb-g summary span{color:var(--t4);margin-left:4px}
+.tb-h .tb-r{display:flex;gap:8px;align-items:baseline}
+.tgall{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--t3);background:var(--bg2);border:1px solid var(--bd);border-radius:6px;padding:3px 8px;cursor:pointer}
+.tgall:hover{color:var(--navy-deep)}
 .tb-add{display:flex;gap:6px;margin-top:8px}.tb-add input{flex:1;min-width:0;border:1px dashed var(--bd2);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--sf2)}
 .tb-add select{border:1px solid var(--bd2);border-radius:8px;font:500 11px var(--mono);padding:0 6px;background:#fff}
 .cal-d{font:600 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--t4);margin:8px 0 2px}
@@ -1184,19 +1187,24 @@ function pillarBlock(p,title){
   var open=todos.filter(function(t){return (t.section||'')===p.k&&t.status==='open'});
   var top=open.filter(isTop).sort(function(a,b){return (b.star?1:0)-(a.star?1:0)||String(a.due_date||'9').localeCompare(String(b.due_date||'9'))||a.sort-b.sort});
   var rest=open.filter(function(t){return !isTop(t)});
-  var h='<section class="tb"><div class="tb-h"><b>'+esc(title||p.k)+'</b><span>'+open.length+' open</span></div>';
+  var gks=[];(p.streams.length?p.streams:[]).concat(['']).forEach(function(s){if(rest.some(function(t){return (t.stream||'')===s||(s===''&&p.streams.indexOf(t.stream||'')<0)}))gks.push(p.k+'|'+s)});
+  var allOpen=gks.length&&gks.every(function(k){return tOpenGroups[k]});
+  var h='<section class="tb"><div class="tb-h"><b>'+esc(title||p.k)+'</b><span class="tb-r"><span>'+open.length+' open</span>'
+    +(gks.length?'<button type="button" class="tgall" onclick="tgAll(this)">'+(allOpen?'Collapse all':'Expand all')+'</button>':'')+'</span></div>';
   h+=top.length?top.map(miniRow).join(''):'<div class="tb-empty">'+(p.k==='RA'?'Nothing starred. Tap ★ on the must-dos for today.':'Nothing due or starred.')+'</div>';
   var groups=(p.streams.length?p.streams:[]).concat(['']);
   groups.forEach(function(s){
     var items=rest.filter(function(t){return (t.stream||'')===s||(s===''&&p.streams.indexOf(t.stream||'')<0)});
     if(!items.length)return;
     var gk=p.k+'|'+s;
-    h+='<details class="tb-g"'+(tOpenGroups[gk]?' open':'')+' ontoggle="tOpenGroups[\''+gk+'\']=this.open"><summary>'+esc(s||(p.streams.length?'Other':'More'))+' <span>'+items.length+'</span></summary>'+items.map(miniRow).join('')+'</details>';
+    h+='<details class="tb-g"'+(tOpenGroups[gk]?' open':'')+' ontoggle="tOpenGroups[\''+gk+'\']=this.open;tgLbl(this.closest(\'section\'))"><summary>'+esc(s||(p.streams.length?'Other':'More'))+' <span>'+items.length+'</span></summary>'+items.map(miniRow).join('')+'</details>';
   });
   h+='<form class="tb-add" onsubmit="todayAdd(event,\''+p.k+'\')"><input placeholder="+ Add to '+esc(p.k)+'" maxlength="200">'
     +(p.streams.length?'<select aria-label="Stream">'+p.streams.map(function(s){return '<option>'+esc(s)+'</option>'}).join('')+'<option value="">None</option></select>':'')+'</form>';
   return h+'</section>';
 }
+function tgLbl(sec){var b=sec&&sec.querySelector('.tgall');if(!b)return;var ds=[].slice.call(sec.querySelectorAll('details.tb-g'));b.textContent=ds.length&&ds.every(function(d){return d.open})?'Collapse all':'Expand all'}
+function tgAll(btn){var sec=btn.closest('section'),ds=[].slice.call(sec.querySelectorAll('details.tb-g')),o=!ds.every(function(d){return d.open});ds.forEach(function(d){d.open=o});btn.textContent=o?'Collapse all':'Expand all'}
 async function todayAdd(e,pk){
   e.preventDefault();var inp=e.target.querySelector('input'),sel=e.target.querySelector('select'),v=inp.value.trim();if(!v)return;
   try{await api('todo_save',{todo:{title:v,section:pk,stream:sel?sel.value||null:null,status:'open'}})}catch(err){toast(err.message);return}
