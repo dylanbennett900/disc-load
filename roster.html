@@ -56,6 +56,27 @@ form[data-kind=client] .fg .f[data-only=client],form[data-kind=team] .fg .f[data
 .card{background:#fff;border:1px solid var(--bd);border-left:4px solid var(--bd2);border-radius:10px;padding:14px;margin-bottom:10px;scroll-margin-top:80px}
 .card.red{border-left-color:var(--red)}.card.amber{border-left-color:var(--amber)}.card.green{border-left-color:var(--green)}
 .card.off{opacity:.6}
+/* Leads (guide page applications, Dec 2026) */
+.tab-n{display:inline-block;min-width:17px;margin-left:6px;padding:1px 5px;border-radius:9px;background:var(--cyan);color:var(--navy-deep);font:800 10px var(--mono);text-align:center;vertical-align:1px}
+.tab-n:empty{display:none}
+.lead{border-left-color:var(--cyan)}
+.lead.st-messaged,.lead.st-call{border-left-color:var(--amber)}.lead.st-signed{border-left-color:var(--green)}.lead.st-not_now{border-left-color:var(--bd2);opacity:.7}
+.lead-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lead-h b{font:800 19px var(--display);text-transform:uppercase;letter-spacing:.3px;color:var(--navy)}
+.lead-h a{font:500 12px var(--mono);color:var(--navy);text-decoration:none;border-bottom:1px solid var(--cyan)}
+.lead-h .ago{margin-left:auto;font:500 10.5px var(--mono);color:var(--t3);text-transform:uppercase;letter-spacing:.06em}
+.lead-tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+.lead-qa{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:10px}
+@media(min-width:700px){.lead-qa{grid-template-columns:1fr 1fr}}
+.lead-qa>div{background:var(--sf2);border-radius:8px;padding:8px 10px}
+.lead-act a.btn{text-decoration:none}
+@media(max-width:480px){.tabs{padding:0 6px;gap:0}.tab{padding:8px 9px 9px;font-size:12px;letter-spacing:.6px}}
+.lead-qa .k{font:500 9.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--t3);margin-bottom:2px}
+.lead-qa .v{font-size:13.5px;white-space:pre-wrap;color:var(--t)}
+.lead-st{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.lead-st .chip{padding:5px 9px;font-size:10px}
+.lead textarea{width:100%;font:13px 'DM Sans',sans-serif;padding:7px 9px;border:1.5px solid var(--bd2);border-radius:6px;background:var(--sf2);min-height:38px;resize:vertical}
+.lead-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .ctop{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
 .cname{font:900 22px/1.1 var(--display);letter-spacing:.3px;text-transform:uppercase;color:var(--navy-deep)}
 .cmeta{font-size:12px;color:var(--t3);margin-top:3px}
@@ -305,7 +326,7 @@ main.wide{max-width:1400px}
   <button class="btn" id="addBtn" style="display:none" onclick="onAdd()">+ Client</button>
   <button class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)" onclick="lock()" title="Forget passphrase on this device">Lock</button>
 </header>
-<nav class="tabs" id="tabs" style="display:none"><button class="tab" data-t="today" onclick="setTab('today')">Today</button><button class="tab" data-t="client" onclick="setTab('client')">Clients</button><button class="tab" data-t="team" onclick="setTab('team')">Teams</button><button class="tab" data-t="todo" onclick="setTab('todo')">To-dos</button></nav>
+<nav class="tabs" id="tabs" style="display:none"><button class="tab" data-t="today" onclick="setTab('today')">Today</button><button class="tab" data-t="client" onclick="setTab('client')">Clients</button><button class="tab" data-t="team" onclick="setTab('team')">Teams</button><button class="tab" data-t="leads" onclick="setTab('leads')">Leads<span class="tab-n" id="leadsN"></span></button><button class="tab" data-t="todo" onclick="setTab('todo')">To-dos</button></nav>
 <main id="main"><div class="empty">Loading…</div></main>
 
 <!-- Client editor -->
@@ -390,7 +411,7 @@ main.wide{max-width:1400px}
 <script>
 var COACH_UID='c0b4da2f-8ee8-4926-8b27-0d095cab8e17';
 var OFFER_LABEL={coaching:'Custom coaching',rehab:'Injury rehab',speed:'Speed sessions',selfserve:'Self-serve'};
-var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={},teamBands={},teamRefs={},teamPlans={};
+var KEY_STORE='dbsp_roster_key',tab='client',teamMembers={},teamCodes=[],byUser={},rkey=null,clients=[],notes={},appUsers=[],loads={},filter='active',editing=null,progId=null,expanded={},leads=[],lFilter='open',todos=[],tFilter='open',tEditing=null,athletes={},sessBy={},ftOpen={},profiles={},ciBy={},teamSettings={},clientPhases={},teamBands={},teamRefs={},teamPlans={};
 var main=document.getElementById('main');
 
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -473,7 +494,7 @@ async function load(){
   try{d=await api('list')}catch(e){if(rkey)main.innerHTML='<div class="empty">Couldn\'t load clients: '+esc(e.message)+'</div>';return}
   clients=d.clients||[];appUsers=d.users||[];
   notes={};(d.notes||[]).forEach(function(x){(notes[x.client_id]=notes[x.client_id]||[]).push(x)});
-  teamMembers=d.teamMembers||{};teamCodes=d.teamCodes||[];todos=d.todos||[];dismissed={};(d.dismissals||[]).forEach(function(k){dismissed[k]=1});
+  teamMembers=d.teamMembers||{};teamCodes=d.teamCodes||[];todos=d.todos||[];leads=d.leads||[];dismissed={};(d.dismissals||[]).forEach(function(k){dismissed[k]=1});
   var by={};(d.sessions||[]).forEach(function(x){(by[x.user_id]=by[x.user_id]||[]).push(x)});sessBy=by;athletes=d.athletes||{};profiles=d.profiles||{};teamSettings=d.teamSettings||{};clientPhases=d.clientPhases||{};teamBands=d.teamBands||{};teamRefs=d.teamRefs||{};teamPlans=d.teamPlans||{};ciBy={};(d.checkins||[]).forEach(function(x){(ciBy[x.user_id]=ciBy[x.user_id]||[]).push(x)});
   loads={};
   clients.forEach(function(c){if(c.app_user_id)loads[c.app_user_id]=calcLoad(by[c.app_user_id]||[])});
@@ -487,6 +508,8 @@ async function load(){
 function kindOf(c){return c.kind||'client'}
 function setTab(t){tab=t;try{localStorage.setItem('dbsp_roster_tab',t)}catch(e){}render();window.scrollTo(0,0)}
 function render(){
+  var ln=document.getElementById('leadsN');if(ln){var nn=leads.filter(function(l){return l.status==='new'}).length;ln.textContent=nn||''}
+  if(tab==='leads')return renderLeads();
   if(tab==='todo')return renderTodos();
   if(tab==='today')return renderToday();
   main.classList.remove('wide');
@@ -869,7 +892,57 @@ function jump(id){if(filter!=='all'&&filter!=='active'){filter='active';render()
 
 // ── To-dos ──
 var SECTION_ORDER=['RA','DBSP','Personal'];
-function onAdd(){if(tab==='todo'||tab==='today')openTodo();else openEditor()}
+function onAdd(){if(tab==='todo'||tab==='today'||tab==='leads')openTodo();else openEditor()}
+// ── Leads: applications from dbsportperformance.com/guide (submit-lead function) ──
+var LEAD_ST=[['new','New'],['messaged','Messaged'],['call','Call booked'],['signed','Signed'],['not_now','Not now']];
+function agoTxt(ts){var m=Math.round((Date.now()-new Date(ts))/60000);if(m<60)return m+'m ago';var h=Math.round(m/60);if(h<24)return h+'h ago';var d=Math.round(h/24);return d+'d ago'}
+function leadCard(l){
+  var qa=function(k,v){return v?'<div><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div></div>':''};
+  var nd=l.next_date?daysUntil(l.next_date):null;
+  var next=l.next_type&&l.next_type!=='Nothing locked in'?l.next_type+(l.next_date?' · '+fmtShort(l.next_date)+(nd!==null&&nd>=0?' ('+nd+'d)':''):''):(l.next_type||'');
+  var tags=[];
+  if(l.injured_now)tags.push('<span class="pill red">Rehab lead</span>');
+  if(nd!==null&&nd>=0&&nd<=42)tags.push('<span class="pill amber">'+esc(l.next_type||'Date')+' in '+nd+'d</span>');
+  if(l.sport&&l.sport!=='Ultimate frisbee')tags.push('<span class="pill grey">'+esc(l.sport)+'</span>');
+  if(l.level)tags.push('<span class="pill cl">'+esc(l.level)+'</span>');
+  var cn=l.client_id&&clientName(l.client_id);
+  return '<div class="card lead st-'+esc(l.status)+'" id="lead-'+l.id+'">'
+    +'<div class="lead-h"><b>'+esc(l.name)+'</b>'+(l.instagram?'<a href="https://instagram.com/'+encodeURIComponent(l.instagram)+'" target="_blank" rel="noopener">@'+esc(l.instagram)+'</a>':'')+'<span class="ago">'+agoTxt(l.created_at)+'</span></div>'
+    +(tags.length?'<div class="lead-tags">'+tags.join('')+'</div>':'<div style="height:8px"></div>')
+    +'<div class="lead-qa">'+qa('Sport',l.sport)+qa('Plays for',l.team)+qa('Working on',l.work_ons)+qa('Injuries / niggles',l.injuries)+qa('Next big date',next)+'</div>'
+    +'<div class="lead-st">'+LEAD_ST.map(function(x){return '<button class="chip'+(l.status===x[0]?' on':'')+'" onclick="leadStatus(\''+l.id+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'
+    +'<textarea placeholder="Notes (saves when you click away)" onchange="leadNote(\''+l.id+'\',this.value)">'+esc(l.notes||'')+'</textarea>'
+    +'<div class="lead-act">'+(l.instagram?'<a class="btn sm p" href="https://ig.me/m/'+encodeURIComponent(l.instagram)+'" target="_blank" rel="noopener">Message</a>':'')
+    +(cn?'<button class="btn sm" onclick="openClient(\''+l.client_id+'\')">Open client: '+esc(cn)+'</button>':'<button class="btn sm" onclick="leadConvert(\''+l.id+'\')">Signed → make client</button>')
+    +'<button class="btn sm danger" style="margin-left:auto" onclick="leadDelete(\''+l.id+'\')">Delete</button></div></div>';
+}
+function renderLeads(){
+  main.classList.remove('wide');
+  document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t==='leads')});
+  document.getElementById('addBtn').textContent='+ To-do';
+  var hdr=document.querySelector('header');if(hdr)document.documentElement.style.setProperty('--hdrh',hdr.offsetHeight+'px');
+  var c=function(st){return leads.filter(function(l){return l.status===st}).length};
+  var h='<div class="stats">'
+    +'<div class="stat"><div class="k">New</div><div class="v'+(c('new')?' amber':'')+'">'+c('new')+'</div></div>'
+    +'<div class="stat"><div class="k">In DMs</div><div class="v">'+(c('messaged')+c('call'))+'</div></div>'
+    +'<div class="stat"><div class="k">Signed</div><div class="v">'+c('signed')+'</div></div>'
+    +'<div class="stat"><div class="k">Last 30 days</div><div class="v">'+leads.filter(function(l){return Date.now()-new Date(l.created_at)<30*864e5}).length+'</div></div></div>';
+  h+='<div class="bar">'+[['open','Open'],['signed','Signed'],['not_now','Not now'],['all','All']].map(function(f){return '<button class="chip'+(lFilter===f[0]?' on':'')+'" onclick="lFilter=\''+f[0]+'\';renderLeads()">'+f[1]+'</button>'}).join('')+'</div>';
+  var list=leads.filter(function(l){return lFilter==='all'||(lFilter==='open'?['new','messaged','call'].indexOf(l.status)>=0:l.status===lFilter)});
+  h+=list.length?list.map(leadCard).join(''):'<div class="empty">'+(leads.length?'Nothing here.':'No applications yet. They land here from the apply form on dbsportperformance.com/guide.')+'</div>';
+  main.innerHTML=h;
+}
+function leadById(id){return leads.find(function(l){return l.id===id})}
+async function leadStatus(id,st){var l=leadById(id);if(!l)return;var old=l.status;l.status=st;render();
+  try{await api('lead_save',{id:id,lead:{status:st}})}catch(e){l.status=old;render();toast(e.message);return}
+  if(old==='new'&&st!=='new'){await load()}}
+async function leadNote(id,v){var l=leadById(id);if(!l)return;l.notes=v;try{await api('lead_save',{id:id,lead:{notes:v}});toast('Saved')}catch(e){toast(e.message)}}
+async function leadConvert(id){var l=leadById(id);if(!l)return;
+  if(!confirm('Make '+l.name+' a client ('+(l.injured_now?'Injury rehab':'Custom coaching')+')? You can change the offer on their card.'))return;
+  try{var r=await api('lead_convert',{id:id})}catch(e){toast(e.message);return}
+  toast('Client card added');await load();if(r&&r.client_id)openClient(r.client_id)}
+async function leadDelete(id){var l=leadById(id);if(!l||!confirm('Delete '+l.name+'\'s application?'))return;
+  try{await api('lead_delete',{id:id})}catch(e){toast(e.message);return}toast('Deleted');await load()}
 function sections(){var s=SECTION_ORDER.slice();todos.forEach(function(t){if(t.section&&s.indexOf(t.section)<0)s.push(t.section)});return s}
 function renderTodos(){
   main.classList.add('wide');
