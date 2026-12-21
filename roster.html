@@ -317,6 +317,34 @@ main.wide{max-width:1400px}
 .nyg.quiet{background:var(--sf2)}.nyg.quiet .nyg-h{color:var(--t3)}.nyg.quiet .nyg-h span{background:var(--bg2)}
 .nyg.quiet .nyr{border-left-color:var(--t4)}
 .nyg.prog .nyr,.nyg.quiet .nyr{color:var(--navy-deep)}.nyg.prog .nyr.red .mr-b>span:first-child{font-weight:700}
+/* Client week planner (Dec 2026) */
+.cw-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cw-lbl{font-size:11.5px;color:var(--t3);margin:8px 0 4px}.cw-lbl b{color:var(--navy-deep)}
+.cw-mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cw-mini>div{background:#fff;border:1px solid var(--bd);border-radius:6px;padding:4px 2px;display:flex;flex-direction:column;gap:2px;text-align:center;min-height:52px}
+.cw-mini>div.now{border-color:var(--cyan-dk)}
+.cw-mini u{text-decoration:none;font:500 9.5px var(--mono);color:var(--t3)}.cw-mini s{text-decoration:none;font-size:10px;color:var(--t4)}
+.cw-mini i{font:700 9.5px 'DM Sans',sans-serif;border-radius:3px;padding:2px 0;background:rgba(15,34,53,.07);color:var(--t2);white-space:nowrap;overflow:hidden}
+.cw-mini i.run{background:rgba(0,232,122,.18);color:#00663a}.cw-mini i.team{background:rgba(0,212,255,.16);color:#006a80}.cw-mini i.ev{background:rgba(255,180,0,.2);color:#7a5200}
+.cw-scopes{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 8px;padding:0 16px 2px}.cw-scopes .chip{flex-shrink:0}
+.cw-sub{font-size:12.5px;color:var(--t3);margin-bottom:10px}
+.cw-step{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:8px;background:var(--bg2);font-size:13px;color:var(--t2);margin-bottom:8px}
+.cw-step.on{background:var(--navy-deep);color:#fff}
+.cw-week{border:1px solid var(--bd2);border-radius:10px;overflow:hidden}
+.cw-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;min-height:50px;border-top:1px solid var(--bd)}.cw-row:first-child{border-top:none}
+.cw-row.tgt{cursor:pointer}.cw-row.best{background:rgba(0,232,122,.1)}.cw-row.now .cw-d{color:var(--cyan-dk)}.cw-row.past{opacity:.55}
+.cw-d{font:700 12px 'DM Sans',sans-serif;color:var(--t2)}.cw-d span{display:block;font:500 10.5px var(--mono);color:var(--t3)}
+.cw-items{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12.5px}
+.cw-chip{font:700 12px 'DM Sans',sans-serif;padding:7px 10px;border-radius:14px;border:1.5px solid var(--bd2);background:#fff;color:var(--t2);cursor:pointer}
+.cw-chip.run{border-color:var(--green);color:#007a42}.cw-chip.warn{border-color:var(--amber)}.cw-chip.sel{background:var(--navy-deep);border-color:var(--navy-deep);color:var(--cyan)}
+.cw-inl{display:inline-flex;gap:4px}.cw-t{font:700 11px 'DM Sans',sans-serif;padding:7px 8px;border-radius:6px;border:1.5px solid var(--bd2);background:#fff;color:var(--t3);cursor:pointer}.cw-t.on{background:var(--cyan);border-color:var(--cyan);color:var(--navy-deep)}
+.cw-drop{font:700 10.5px 'DM Sans',sans-serif;color:var(--cyan-dk);border:1.5px dashed var(--cyan-dk);border-radius:8px;padding:3px 7px}.cw-row.best .cw-drop{color:#007a42;border-color:var(--green)}
+.cw-tg{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.cw-tm{font:700 11px 'DM Sans',sans-serif;padding:7px 8px;border-radius:8px;border:1.5px dashed var(--bd2);background:none;color:var(--t3);cursor:pointer;white-space:nowrap}
+.cw-tm.on{border:1.5px solid transparent;background:rgba(0,212,255,.16);color:#006a80}.cw-tm.ev{border:1.5px solid transparent;background:rgba(255,180,0,.2);color:#7a5200}
+@media(max-width:480px){.cw-tg{flex-direction:column}.cw-tm{padding:5px 7px}}
+.cw-un{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:9px 10px;border-top:1px solid var(--bd);font-size:12px;color:var(--t3)}
+.cw-note{font-size:12.5px;line-height:1.5;color:var(--t2);margin-top:9px}.cw-note.amber{color:#8a5c00}
 </style>
 </head>
 <body>
@@ -381,6 +409,8 @@ main.wide{max-width:1400px}
     <div class="sheet-acts"><span></span><div style="display:flex;gap:8px"><button class="btn" onclick="closeProg()">Cancel</button><button class="btn p" onclick="saveProg()">Save</button></div></div>
   </div>
 </div>
+<!-- Client week planner -->
+<div class="scrim" id="wScrim" onclick="if(event.target===this)closeWeek()"><div class="sheet" id="wSheet"></div></div>
 <!-- To-do editor -->
 <div class="scrim" id="tScrim" onclick="if(event.target===this)closeTodo()">
   <form class="sheet" id="tForm" onsubmit="saveTodo(event)">
@@ -503,6 +533,7 @@ async function load(){
   document.getElementById('tabs').style.display='flex';
   try{tab=localStorage.getItem('dbsp_roster_tab')||'today'}catch(e){}
   render();if(tdashId)renderTeamDash();if(sheetId)renderSheet();
+  loadWeeks();
 }
 
 function kindOf(c){return c.kind||'client'}
@@ -567,6 +598,7 @@ function card(c){
       +(c.next_tournament||c.tournament_date?'<br>'+esc(c.next_tournament||'Tournament')+(t!==null?' · '+(t>=0?t+'d out':'passed'):''):'')+'</div></div>'
     +(kindOf(c)==='team'?'<div class="cell"><div class="k">Frisbee Track squad</div><div class="v">'+teamLoadCell(c)+'</div></div>':'')
     +phaseCell(c)
+    +weekCell(c)
     +'</div>'
     +(kindOf(c)==='client'?ftPanel(c):'')
     +clientTodos(c)
@@ -1348,6 +1380,242 @@ function renderToday(){
     +'</div></div>';
   main.innerHTML=h;
 }
+// ══ Plan a client's Frisbee Track week from the Hub (Dec 2026) ══
+// Reads and writes the same week data as the app's planner, via the client-week function.
+// Copied from index.html so both follow the same week rules. Keep in step with the app.
+var WK_ITEMS={fcs:'F&C Speed',fca:'F&C Accel',fbp:'Gym: Full Body Power',lbp:'Gym: Lower Body Power',lbs:'Gym: Lower Body Strength',gd2:'Gym: GD-2 Power Up',team:'Team training',tourn:'Tournament'};
+var WK_ORDER=['fcs','fca','fbp','lbp','lbs','gd2','team','tourn'];
+var WK_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var WK_DAYS_LONG=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+var HW_SHORT={fcs:'F&C Speed',fca:'F&C Accel',fbp:'FB Power',lbp:'LB Power',lbs:'LB Strength',gd2:'GD-2 Power Up',team:'Team',tourn:'Tournament'};
+var PL_MOVABLE=['fcs','fca','fbp','lbp','lbs'];
+var PL_RUN={fcs:1,fca:1},PL_GYM={fbp:1,lbp:1,lbs:1,gd2:1};
+function genWeek(team){
+  var T={};(team||[]).forEach(function(i){T[i]=1});
+  var days=[[],[],[],[],[],[],[]];
+  (team||[]).forEach(function(i){days[i].push('team')});
+  var free=[0,1,2,3,4,5,6].filter(function(i){return !T[i]});
+  // speed: earliest free day that leaves room for accel 2+ days later (Mon-Sat)
+  var speed=-1,accel=-1;
+  for(var a=0;a<free.length&&speed<0;a++){
+    var cand=free.filter(function(d){return d>=free[a]+2&&d<=5});
+    if(cand.length){speed=free[a];accel=cand[cand.length-1];}
+  }
+  if(speed<0&&free.length){speed=free[0];}
+  if(speed>=0){days[speed].push('fcs','fbp');}
+  if(accel>=0){days[accel].push('fca','lbs');}
+  // LB Power in the middle: free day between speed and accel nearest the midpoint, else a team day (gym AM)
+  if(speed>=0){
+    var end=accel>=0?accel:6,mid=(speed+end)/2,best=-1,bd=99;
+    for(var d=speed+1;d<end-(accel>=0?1:0);d++){if(!T[d]&&Math.abs(d-mid)<bd){bd=Math.abs(d-mid);best=d;}} // free day, not the day before accel + LB Str
+    if(best<0){for(var d2=speed+1;d2<end;d2++){if(Math.abs(d2-mid)<bd){bd=Math.abs(d2-mid);best=d2;}}}
+    if(best>=0)days[best].push('lbp');
+  }
+  return days.map(function(x){return WK_ORDER.filter(function(k){return x.indexOf(k)>=0})});
+}
+function taperWeek(team,tIso){
+  var T={};(team||[]).forEach(function(i){T[i]=1});
+  var td=cwDow(new Date(tIso+'T12:00:00')),days=[[],[],[],[],[],[],[]];
+  days[td].push('tourn');if(td===5)days[6].push('tourn');
+  for(var i=0;i<td;i++)if(T[i])days[i].push('team');
+  if(td-2>=0)days[td-2].push('gd2');
+  var sp=-1;for(var j=0;j<td-2;j++){if(!T[j]){sp=j;break;}}
+  if(sp>=0)days[sp].push('fcs','fbp');else{for(var k=0;k<td-2;k++){if(days[k].indexOf('gd2')<0){days[k].push('fbp');break;}}}
+  return days.map(function(x){return WK_ORDER.filter(function(k){return x.indexOf(k)>=0})});
+}
+function plPlace(days){var p={};PL_MOVABLE.forEach(function(k){p[k]=-1});days.forEach(function(arr,i){arr.forEach(function(k){if(k in p)p[k]=i})});return p}
+function plBuild(team,p){
+  var days=[[],[],[],[],[],[],[]];team.forEach(function(i){days[i].push('team')});
+  PL_MOVABLE.forEach(function(k){if(p[k]>=0)days[p[k]].push(k)});
+  return days.map(function(x){return WK_ORDER.filter(function(k){return x.indexOf(k)>=0})});
+}
+function plIssues(d,p){
+  var T={},out=[];d.team.forEach(function(i){T[i]=1});
+  var gt=function(i){return d.gymTime[i]},tt=function(i){return d.teamTime[i]||'pm'},ft=function(i){return d.fcTime?d.fcTime[i]:'am'};
+  ['fcs','fca'].forEach(function(k){var i=p[k];if(i<0||T[i])return;
+    if(!ft(i))out.push({k:k,msg:WK_ITEMS[k]+': you said you can\'t run '+WK_DAYS_LONG[i],hard:1});
+    else{var g=['fbp','lbp','lbs'].filter(function(x){return p[x]===i})[0];
+      if(g&&gt(i)==='am'&&ft(i)==='pm')out.push({k:g,msg:WK_ITEMS[g]+' is in the morning before your evening run on '+WK_DAYS_LONG[i]+'. Run first, then gym'});}});
+  ['fcs','fca'].forEach(function(k){if(p[k]>=0&&T[p[k]])out.push({k:k,msg:WK_ITEMS[k]+' is on a team training day',hard:1})});
+  ['fbp','lbp','lbs'].forEach(function(k){var i=p[k];if(i<0)return;
+    if(!gt(i))out.push({k:k,msg:WK_ITEMS[k]+': you said you can\'t gym '+WK_DAYS_LONG[i],hard:1});
+    else if(T[i]&&gt(i)===tt(i))out.push({k:k,msg:WK_ITEMS[k]+' and team training are both '+(gt(i)==='am'?'in the morning':'in the evening')+' on '+WK_DAYS_LONG[i],hard:1});});
+  if(p.fcs>=0&&p.fca>=0){
+    if(p.fca<p.fcs)out.push({k:'fca',msg:'Acceleration is before Speed. Speed comes first in the week',hard:1});
+    else if(p.fca===p.fcs)out.push({k:'fca',msg:'Speed and Acceleration on the same day',hard:1});
+    else if(p.fca-p.fcs<2)out.push({k:'fca',msg:'Speed and Acceleration are on back-to-back days'});}
+  if(p.lbs>=0){var runAfter=['fcs','fca'].some(function(k){return p[k]>p.lbs});
+    if(runAfter)out.push({k:'lbs',msg:'Lower Body Strength is before a run. Keep it last in the week',hard:1});
+    if(p.lbp>=0&&p.lbp===p.lbs-1)out.push({k:'lbp',msg:'Lower Body Power is the day before Lower Body Strength'});
+    if(p.lbp>p.lbs)out.push({k:'lbp',msg:'Lower Body Power is after Lower Body Strength'});}
+  if(p.fbp>=0&&p.lbp>=0&&p.fbp===p.lbp)out.push({k:'lbp',msg:'Two gym sessions on '+WK_DAYS_LONG[p.lbp]});
+  if(p.lbs>=0&&(p.lbs===p.fbp||p.lbs===p.lbp))out.push({k:'lbs',msg:'Two gym sessions on '+WK_DAYS_LONG[p.lbs]});
+  var rest=plBuild(d.team,p).filter(function(x){return !x.length}).length;
+  if(!rest)out.push({k:null,msg:'No rest day this week. Aim for at least one, ideally two'});
+  return out;
+}
+function plScore(d,p){
+  var s=0;plIssues(d,p).forEach(function(x){s+=x.hard?100:15});
+  if(p.fcs>=0&&p.fbp===p.fcs)s-=6; if(p.fca>=0&&p.lbs===p.fca)s-=6;   // pairings
+  if(p.fca>5)s+=4;                                                      // accel by Saturday
+  if(p.fcs>=0&&p.fbp>=0&&p.fbp>p.fcs)s+=3;                              // FB Power opens the week
+  if(p.fcs>=0&&p.fca>=0&&p.lbp>=0){var mid=(p.fcs+p.fca)/2;s+=Math.abs(p.lbp-mid);if(p.lbp<=p.fcs||p.lbp>=p.fca)s+=4;}
+  if(p.fcs>=0)s+=p.fcs*0.5;                                             // earlier speed
+  if(p.fcs>=0&&p.fca>p.fcs)s-=(p.fca-p.fcs)*0.6;                         // spread speed and accel
+  if(p.fbp>=0&&p.lbp>=0&&p.fbp>p.lbp)s+=5;                              // FB Power before LB Power
+  var rest=plBuild(d.team,p).filter(function(x){return !x.length}).length;if(rest>=2)s-=3;
+  var days=plBuild(d.team,p);days.forEach(function(x){if(x.length>3)s+=10});
+  if(p.lbs>=0&&p.fca>=0&&p.lbs!==p.fca&&p.lbs>=0)s+=2;
+  return s;
+}
+function plSuggest(d){
+  var best=null,bs=1e9,r=[0,1,2,3,4,5,6];
+  r.forEach(function(a){r.forEach(function(b){if(b<=a)return;r.forEach(function(c){r.forEach(function(e){r.forEach(function(f){
+    var p={fcs:a,fca:b,fbp:c,lbp:e,lbs:f},sc=plScore(d,p);if(sc<bs){bs=sc;best=p;}});});});});});
+  // drop anything still breaking a hard rule (e.g. no gym days at all)
+  var iss=plIssues(d,best).filter(function(x){return x.hard&&x.k});
+  iss.forEach(function(x){if((PL_GYM[x.k]&&!d.gymTime[best[x.k]])||(PL_RUN[x.k]&&d.fcTime&&!d.fcTime[best[x.k]]))best[x.k]=-1});
+  return best;
+}
+var CW_CODE={fcs:'Speed',fca:'Accel',fbp:'FB Pwr',lbp:'LB Pwr',lbs:'LB Str',gd2:'GD-2',team:'Team',tourn:'Event'};
+var weeks=null,cwD=null,cwSel=null,cwSug=null,cwBusy=false;
+function cwDow(d){return (d.getDay()+6)%7}
+function cwAdd(ws,n){var d=parseD(ws);d.setDate(d.getDate()+n);return iso(d)}
+async function weekApi(action,payload){
+  var res=await fetch(SUPABASE_URL+'/functions/v1/client-week',{method:'POST',
+    headers:{'Content-Type':'application/json','x-roster-key':rkey,'apikey':SUPABASE_ANON_KEY},
+    body:JSON.stringify(Object.assign({action:action},payload||{}))});
+  var j={};try{j=await res.json()}catch(e){}
+  if(j.weeks)weeks=Object.assign(weeks||{},j.weeks);
+  if(!res.ok)throw new Error(j.error||('Error '+res.status));
+  return j;
+}
+async function loadWeeks(){
+  try{await weekApi('list')}catch(e){weeks=weeks||{};console.warn('client weeks',e)}
+  if(tab==='client')render();if(sheetId)renderSheet();
+}
+// The tournament the app would use: the team's (from its Hub card) first, then the player's own
+function cwTourn(uid){
+  var now=iso(today()),w=(weeks||{})[uid]||{},tc=w.team_key&&clients.find(function(c){return kindOf(c)==='team'&&teamKeyOf(c)===w.team_key&&c.tournament_date>=now});
+  if(tc)return{date:tc.tournament_date,name:tc.next_tournament||'Tournament'};
+  var t=(athletes[uid]||{}).tournament;return t&&t.date>=now?t:null;
+}
+function cwUsual(uid){var w=(weeks||{})[uid]||{};return w.tpl&&w.tpl.days?w.tpl:{team:[1,3],days:genWeek([1,3]),isDefault:true}}
+// What the app shows for a week. Same order as the app: single-day change > one-off week > taper week > usual week
+function cwWeek(uid,ws){
+  var w=(weeks||{})[uid]||{one:[],ov:{}},u=cwUsual(uid),one=(w.one||[]).find(function(x){return x.ws===ws}),t=cwTourn(uid),src=u,days,kind='usual';
+  if(one&&one.tpl&&one.tpl.days){src=one.tpl;days=src.days;kind='one'}
+  else if(t&&iso(wkStart(parseD(t.date)))===ws){days=taperWeek(u.team||[],t.date);kind='taper'}
+  else days=u.days;
+  var changed=[];
+  days=days.map(function(d,i){var o=(w.ov||{})[cwAdd(ws,i)];if(o){changed.push(i);return o.slice()}return (d||[]).slice()});
+  return{days:days,src:src,kind:kind,changed:changed,by:src.by==='coach'?'coach':src.isDefault?'default':'client'};
+}
+// Team nights the coach's team week plan switches off (the app hides them whatever the player's week says)
+function cwOffNights(uid,ws,team){var w=(weeks||{})[uid]||{},P=w.team_key&&planFor(w.team_key,parseD(ws));
+  return P&&P.nights?team.filter(function(i){return P.nights.map(String).indexOf(String(i+1))<0}):[]}
+function weekCell(c){
+  if(kindOf(c)!=='client'||!c.app_user_id)return '';
+  var uid=c.app_user_id,h='<div class="cell" style="grid-column:1/-1"><div class="cw-top"><div class="k">Frisbee Track week</div><button class="btn sm p" onclick="openWeek(\''+c.id+'\')"'+(weeks&&weeks[uid]?'':' disabled')+'>Plan week</button></div>';
+  if(!weeks)return h+'<div class="v muted">Loading…</div></div>';
+  if(!weeks[uid])return h+'<div class="v muted">Couldn\'t load their week. Refresh to try again.</div></div>';
+  var ws0=iso(wkStart(today())),td=iso(today());
+  [ws0,cwAdd(ws0,7)].forEach(function(ws,n){
+    var W=cwWeek(uid,ws),off=cwOffNights(uid,ws,[0,1,2,3,4,5,6]);
+    h+='<div class="cw-lbl"><b>'+(n?'Next week':'This week')+'</b> '+cwSrc(W)+'</div><div class="cw-mini">'+W.days.map(function(d,i){
+      var it=WK_ORDER.filter(function(k){return d.indexOf(k)>=0&&!(k==='team'&&off.indexOf(i)>=0)});
+      return '<div class="'+(cwAdd(ws,i)===td?'now':'')+'"><u>'+WK_DAYS[i]+'</u>'+(it.length?it.map(function(k){return '<i class="'+cwCls(k)+'">'+CW_CODE[k]+'</i>'}).join(''):'<s>Rest</s>')+'</div>'}).join('')+'</div>';
+  });
+  return h+cwAccess(c)+'</div>';
+}
+function cwCls(k){return PL_RUN[k]?'run':k==='team'?'team':k==='tourn'?'ev':'gym'}
+function cwSrc(W){
+  return (W.kind==='taper'?'Auto taper week':(W.kind==='one'?'One-off week':'Usual week')+(W.by==='coach'?' · set by you':W.by==='client'?' · set by them':' · app default'))
+    +(W.changed.length?' · <span class="amber">they changed '+W.changed.map(function(i){return WK_DAYS[i]}).join(', ')+'</span>':'');
+}
+function cwAccess(c){
+  var w=weeks[c.app_user_id];if(w.access)return '';
+  return '<div class="cw-note amber">No active Frisbee Track access, so F&amp;C and gym sessions stay hidden in their app. Send them a coaching code to show them.</div>';
+}
+async function openWeek(id){
+  var c=clients.find(function(x){return x.id===id});if(!c||!c.app_user_id)return;
+  try{await weekApi('list',{user_id:c.app_user_id})}catch(e){toast(e.message);return} // always start from their latest
+  cwStart(c.id,iso(wkStart(today())));
+  document.getElementById('wScrim').classList.add('open');
+}
+function closeWeek(force){if(!force&&cwD&&cwD.dirty&&!confirm('Leave without saving this week?'))return;document.getElementById('wScrim').classList.remove('open');cwD=null;cwSel=null}
+function cwStart(cid,ws){
+  var c=clients.find(function(x){return x.id===cid}),uid=c.app_user_id,U=cwUsual(uid);
+  var W=ws?cwWeek(uid,ws):{days:U.days,src:U,kind:'usual',changed:[],by:U.by==='coach'?'coach':U.isDefault?'default':'client'},src=W.src,seven=[0,1,2,3,4,5,6];
+  var team=seven.filter(function(i){return W.days[i].indexOf('team')>=0}),tt={};team.forEach(function(i){tt[i]=(src.teamTime&&src.teamTime[i])||'pm'});
+  cwD={cid:cid,uid:uid,name:c.name,ws:ws,W:W,team:team,teamTime:tt,
+    gymTime:seven.map(function(i){return src.gymTime?src.gymTime[i]||null:src.gym||'am'}),
+    fcTime:seven.map(function(i){return src.fcTime?src.fcTime[i]||null:'am'}),
+    p:plPlace(W.days),gd2:-1,ev:seven.filter(function(i){return W.days[i].indexOf('tourn')>=0}),seen:Object.assign({},weeks[uid].seen),dirty:false};
+  W.days.forEach(function(d,i){if(d.indexOf('gd2')>=0)cwD.gd2=i});
+  cwFill();cwSel=null;cwSug=null;renderWeek();
+}
+function cwScope(ws){if(cwD.dirty&&!confirm('Leave without saving this week?'))return;cwStart(cwD.cid,ws)}
+function cwAt(k){return k==='gd2'?cwD.gd2:cwD.p[k]}
+function cwKeys(){return PL_MOVABLE.concat(cwD.ws?['gd2']:[])}
+// Sessions need a time of day: AM, or PM when the team trains that morning. Gym follows a run on the same day
+function cwFill(){
+  cwKeys().forEach(function(k){var i=cwAt(k);if(i<0)return;var def=cwD.team.indexOf(i)>=0&&cwD.teamTime[i]==='am'?'pm':'am';
+    if(PL_RUN[k]){if(!cwD.fcTime[i])cwD.fcTime[i]=def}
+    else if(!cwD.gymTime[i])cwD.gymTime[i]=(cwD.p.fcs===i||cwD.p.fca===i)&&cwD.fcTime[i]||def;});
+}
+function cwTouch(){cwD.dirty=true;cwFill();renderWeek()}
+function cwPick(k){cwSel=cwSel===k?null:k;renderWeek()}
+function cwMove(k,i){if(k==='gd2')cwD.gd2=i;else cwD.p[k]=i;cwSel=null;cwTouch()}
+function cwTap(i){if(cwSel)cwMove(cwSel,i)}
+function cwTime(k,v){var i=cwAt(k);if(i<0)return;(PL_RUN[k]?cwD.fcTime:cwD.gymTime)[i]=v;cwTouch()}
+function cwTeam(i){var on=cwD.team.indexOf(i);
+  if(on<0){cwD.team.push(i);cwD.team.sort();cwD.teamTime[i]='pm'}else if(cwD.teamTime[i]==='pm')cwD.teamTime[i]='am';else{cwD.team.splice(on,1);delete cwD.teamTime[i]}
+  cwSug=null;cwTouch()}
+function cwEvent(i){var n=cwD.ev.indexOf(i);if(n<0)cwD.ev.push(i);else cwD.ev.splice(n,1);cwTouch()}
+function cwAll(v){return [0,1,2,3,4,5,6].map(function(i){return v[i]||'am'})}
+function cwSuggest(){return cwSug||(cwSug=plSuggest({team:cwD.team,teamTime:cwD.teamTime,gymTime:cwAll(cwD.gymTime),fcTime:cwAll(cwD.fcTime)}))}
+function cwUseSug(){cwD.p=Object.assign({},cwSuggest());cwSel=null;cwTouch()}
+function cwDays(){return plBuild(cwD.team,cwD.p).map(function(d,i){if(cwD.gd2===i)d.push('gd2');if(cwD.ws&&cwD.ev.indexOf(i)>=0)d.push('tourn');return WK_ORDER.filter(function(k){return d.indexOf(k)>=0})})}
+function renderWeek(){
+  var el=document.getElementById('wSheet');if(!cwD)return;var top=el.scrollTop,d=cwD,ws0=iso(wkStart(today())),w=weeks[d.uid],days=cwDays(),td=iso(today());
+  var scopes=[[null,'Usual week']];for(var n=0;n<5;n++){var s=cwAdd(ws0,7*n);scopes.push([s,n===0?'This week':n===1?'Next week':fmtShort(s)])}
+  var evWk=d.ev.length>0,sug=evWk?null:cwSuggest(),iss=evWk?[]:plIssues(d,d.p),warn={};iss.forEach(function(x){if(x.k)warn[x.k]=1});
+  var h='<h3>Plan '+esc(d.name)+'\'s week</h3><div class="cw-scopes">'+scopes.map(function(x){var set=x[0]&&(w.one||[]).some(function(o){return o.ws===x[0]});
+    return '<button class="chip'+(d.ws===x[0]?' on':'')+'" onclick="cwScope('+(x[0]?'\''+x[0]+'\'':'null')+')">'+x[1]+(set?' •':'')+'</button>'}).join('')+'</div>'
+    +'<div class="cw-sub">'+(d.ws?'Week of '+fmtShort(d.ws)+' only. ':'Every week, unless a week has its own plan (•). ')+'Now: '+cwSrc(d.W)+'.</div>';
+  h+='<div class="cw-step'+(cwSel?' on':'')+'">'+(cwSel?'<span>Tap the day for <b>'+WK_ITEMS[cwSel]+'</b></span><button class="btn sm" onclick="cwPick(cwSel)">Cancel</button>':'<span>Tap a session, then tap the day you want it on</span>')+'</div><div class="cw-week">';
+  days.forEach(function(items,i){
+    var date=d.ws?cwAdd(d.ws,i):null,tm=d.team.indexOf(i)>=0,here=cwSel&&cwAt(cwSel)===i,best=cwSel&&sug&&sug[cwSel]===i;
+    var chips=items.filter(function(k){return k!=='team'&&k!=='tourn'}).map(function(k){var t=PL_RUN[k]?d.fcTime[i]:d.gymTime[i];
+      return '<button class="cw-chip '+cwCls(k)+(cwSel===k?' sel':'')+(warn[k]?' warn':'')+'" onclick="event.stopPropagation();cwPick(\''+k+'\')">'+HW_SHORT[k]+(t?' '+t.toUpperCase():'')+'</button>'
+        +(cwSel===k?'<span class="cw-inl" onclick="event.stopPropagation()">'+['am','pm'].map(function(v){return '<button class="cw-t'+(t===v?' on':'')+'" onclick="cwTime(\''+k+'\',\''+v+'\')">'+v.toUpperCase()+'</button>'}).join('')+'<button class="cw-t" onclick="cwMove(\''+k+'\',-1)">Remove</button></span>':'')}).join('');
+    h+='<div class="cw-row'+(cwSel?' tgt':'')+(best?' best':'')+(date===td?' now':'')+(date&&date<td?' past':'')+'" onclick="cwTap('+i+')"><div class="cw-d">'+WK_DAYS[i]+(date?'<span>'+parseD(date).getDate()+'</span>':'')+'</div><div class="cw-items">'
+      +(chips||(tm||d.ev.indexOf(i)>=0?'':'<span class="muted">Rest</span>'))+(cwSel&&!here?'<span class="cw-drop">'+(best?'Suggested':'Drop here')+'</span>':'')+'</div><div class="cw-tg">'
+      +(d.ws?'<button class="cw-tm'+(d.ev.indexOf(i)>=0?' ev':'')+'" onclick="event.stopPropagation();cwEvent('+i+')">'+(d.ev.indexOf(i)>=0?'Event':'+ Event')+'</button>':'')
+      +'<button class="cw-tm'+(tm?' on':'')+'" onclick="event.stopPropagation();cwTeam('+i+')">'+(tm?'Team '+d.teamTime[i].toUpperCase():'+ Team')+'</button></div></div>';
+  });
+  var un=cwKeys().filter(function(k){return cwAt(k)<0});
+  if(un.length)h+='<div class="cw-un">Not in the week: '+un.map(function(k){return '<button class="cw-chip '+cwCls(k)+(cwSel===k?' sel':'')+'" onclick="cwPick(\''+k+'\')">'+HW_SHORT[k]+'</button>'}).join('')+'</div>';
+  h+='</div>';
+  var off=d.ws?cwOffNights(d.uid,d.ws,d.team):[];
+  if(off.length)h+='<div class="cw-note">Their team plan has no training on '+off.map(function(i){return WK_DAYS[i]}).join(', ')+' this week, so the app hides it.</div>';
+  if(d.W.changed.length)h+='<div class="cw-note">Their own change to '+d.W.changed.map(function(i){return WK_DAYS_LONG[i]}).join(', ')+' is included here. Saving makes it part of your plan.</div>';
+  if(iss.length)h+='<div class="cw-note amber"><b>Week rules</b>'+iss.map(function(x){return '<br>· '+x.msg.replace(/you said you can't/,'they said they can\'t').replace('your evening run','their evening run')}).join('')+'</div>';
+  if(sug&&!PL_MOVABLE.every(function(k){return d.p[k]===sug[k]}))h+='<button class="link" onclick="cwUseSug()">Use the suggested layout</button>';
+  if(!w.access)h+=cwAccess({app_user_id:d.uid});
+  var own=d.ws&&(w.one||[]).some(function(o){return o.ws===d.ws});
+  h+='<div class="sheet-acts">'+(own?'<button class="btn" onclick="cwClear()">Back to usual</button>':'<span></span>')+'<div style="display:flex;gap:8px;margin-left:auto"><button class="btn" onclick="closeWeek()">Close</button><button class="btn p" id="cwSaveBtn" onclick="cwSave()">'+(d.ws?'Save week':'Save usual week')+'</button></div></div>';
+  el.innerHTML=h;el.scrollTop=top;
+}
+async function cwSend(action,extra,msg){
+  if(cwBusy)return;cwBusy=true;var d=cwD,b=document.getElementById('cwSaveBtn');if(b){b.disabled=true;b.textContent='Saving…'}
+  try{await weekApi(action,Object.assign({user_id:d.uid,ws:d.ws,seen:d.seen},extra));toast(msg);cwStart(d.cid,d.ws);refresh()}
+  catch(e){toast(e.message);renderWeek()}
+  finally{cwBusy=false}
+}
+function cwSave(){return cwSend('save',{tpl:{team:cwD.team,teamTime:cwD.teamTime,gymTime:cwD.gymTime,fcTime:cwD.fcTime,days:cwDays()}},'Saved to '+cwD.name+'\'s Frisbee Track')}
+function cwClear(){if(!confirm('Remove this one-off plan? '+cwD.name+' goes back to their usual week.'))return;return cwSend('clear',{},'Back to their usual week')}
 // ── Client sheet (full card in an overlay) ──
 function openClient(id){sheetId=id;renderSheet();var el=document.getElementById('csheet');el.classList.add('open');el.scrollTop=0;document.body.style.overflow='hidden'}
 function closeClient(){sheetId=null;document.getElementById('csheet').classList.remove('open');document.body.style.overflow=''}
