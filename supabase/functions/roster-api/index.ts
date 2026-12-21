@@ -11,6 +11,8 @@ const CORS = {
 const COACH_UID = 'c0b4da2f-8ee8-4926-8b27-0d095cab8e17';
 const CLIENT_FIELDS = ['kind','name','team','offer','status','start_date','app_user_id','team_code','contact','squad_size','programmed_until','block_name','phase','block_start','block_weeks','next_tournament','tournament_date','goals','notes'];
 const PROGRAM_FIELDS = ['programmed_until','block_name','phase','block_start','block_weeks'];
+const LEAD_FIELDS = ['status','notes'];
+const LEAD_STATUS = ['new','messaged','call','signed','not_now'];
 const TODO_FIELDS = ['section','stream','title','detail','status','needs_check','link','due_date','sort','star','client_id'];
 
 function json(body: unknown, status = 200) {
@@ -77,12 +79,13 @@ Deno.serve(async (req) => {
   const action = body.action;
   try {
     if (action === 'list') {
-      const [c, n, pc, td, dm] = await Promise.all([
+      const [c, n, pc, td, dm, ld] = await Promise.all([
         db.from('coach_clients').select('*').order('name'),
         db.from('coach_client_notes').select('*').order('created_at', { ascending: false }),
         db.from('promo_codes').select('id,code,label,team_key').not('code', 'like', 'DBSP-%').order('code'),
         db.from('coach_todos').select('*').order('sort').order('created_at'),
         db.from('coach_dismissals').select('key,cleared_at'),
+        db.from('coach_leads').select('id,name,instagram,sport,team,level,injuries,injured_now,work_ons,next_type,next_date,status,notes,todo_id,client_id,created_at').order('created_at', { ascending: false }).limit(200),
       ]);
       if (c.error) throw c.error;
       const list = await db.auth.admin.listUsers({ perPage: 1000 });
@@ -197,7 +200,7 @@ Deno.serve(async (req) => {
         }
         checkins = ci.data || [];
       }
-      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases, teamBands, teamRefs, teamPlans });
+      return json({ clients: rows, notes: n.data || [], users, sessions, teamMembers, leads: ld.data || [], teamCodes: codes.map((k: any) => ({ code: k.code, label: k.label, team_key: k.team_key })).concat(extraCodes), todos: td.data || [], dismissals: (dm.data || []).map((x: any) => x.key), athletes, profiles, checkins, teamSettings, clientPhases, teamBands, teamRefs, teamPlans });
     }
     if (action === 'save') {
       const row = pick(body.client || {});
@@ -361,6 +364,48 @@ Deno.serve(async (req) => {
       }
       out.sort((a, b) => (a.start < b.start ? -1 : 1));
       return json({ events: out.slice(0, 120), tz: tzName });
+    }
+    if (action === 'lead_save') {
+      const row = pick(body.lead || {}, LEAD_FIELDS);
+      if ('status' in row && !LEAD_STATUS.includes(String(row.status))) return json({ error: 'Bad status' }, 400);
+      if (typeof row.notes === 'string') row.notes = (row.notes as string).slice(0, 2000);
+      row.updated_at = new Date().toISOString();
+      const r = await db.from('coach_leads').update(row).eq('id', body.id).select('todo_id,status').single();
+      if (r.error) throw r.error;
+      // Once a lead is past "new", tick off its "New lead" to-do
+      const L: any = r.data;
+      if (L?.todo_id && L.status !== 'new') await db.from('coach_todos').update({ status: 'done', updated_at: new Date().toISOString() }).eq('id', L.todo_id).eq('status', 'open');
+      return json({ ok: true });
+    }
+    if (action === 'lead_delete') {
+      const g = await db.from('coach_leads').select('todo_id').eq('id', body.id).maybeSingle();
+      const r = await db.from('coach_leads').delete().eq('id', body.id);
+      if (r.error) throw r.error;
+      const tid = (g.data as any)?.todo_id;
+      if (tid) await db.from('coach_todos').delete().eq('id', tid).eq('status', 'open');
+      return json({ ok: true });
+    }
+    if (action === 'lead_convert') {
+      // Signed: make a client card from the lead's answers
+      const g = await db.from('coach_leads').select('*').eq('id', body.id).single();
+      if (g.error) throw g.error;
+      const L: any = g.data;
+      if (L.client_id) return json({ ok: true, client_id: L.client_id });
+      const offer = ['coaching', 'rehab', 'speed', 'selfserve'].includes(body.offer) ? body.offer : (L.injured_now ? 'rehab' : 'coaching');
+      const goals = [L.work_ons, L.injuries ? 'Injuries: ' + L.injuries : null].filter(Boolean).join('\n');
+      const c = await db.from('coach_clients').insert({
+        kind: 'client', status: 'active', offer, name: L.name,
+        team: [L.team, L.level].filter(Boolean).join(', ') || null,
+        contact: L.instagram ? '@' + L.instagram : null,
+        next_tournament: L.next_type && L.next_type !== 'Nothing locked in' ? L.next_type : null,
+        tournament_date: L.next_date || null,
+        goals: goals || null,
+        start_date: new Date().toISOString().slice(0, 10),
+      }).select('id').single();
+      if (c.error) throw c.error;
+      await db.from('coach_leads').update({ status: 'signed', client_id: (c.data as any).id, updated_at: new Date().toISOString() }).eq('id', body.id);
+      if (L.todo_id) await db.from('coach_todos').update({ status: 'done', updated_at: new Date().toISOString() }).eq('id', L.todo_id).eq('status', 'open');
+      return json({ ok: true, client_id: (c.data as any).id });
     }
     if (action === 'ping') return json({ ok: true });
     return json({ error: 'Unknown action' }, 400);
