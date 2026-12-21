@@ -8,3 +8,12 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Vite / Node
+node_modules/
+dist/
+
+# Local settings with real keys: never commit
+.env
+.env.local
+.env.*.local

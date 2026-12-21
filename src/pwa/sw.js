@@ -3,11 +3,11 @@ const CACHE_VERSION = 'ft-v4';
 const CACHE_NAME = `frisbee-track-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
-  '/disc-load/',
-  '/disc-load/index.html',
-  '/disc-load/manifest.json',
-  '/disc-load/icon-192.png',
-  '/disc-load/icon-512.png',
+  '%FT_BASE%',
+  '%FT_BASE%index.html',
+  '%FT_BASE%manifest.json',
+  '%FT_BASE%icon-192.png',
+  '%FT_BASE%icon-512.png',
 ];
 
 // ── Install: cache assets + activate immediately ──
@@ -57,7 +57,7 @@ self.addEventListener('fetch', function(e) {
         caches.open(CACHE_NAME).then(function(cache) { cache.put(e.request, clone); });
         return response;
       }).catch(function() {
-        return caches.match('/disc-load/index.html');
+        return caches.match('%FT_BASE%index.html');
       })
     );
     return;

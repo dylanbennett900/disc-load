@@ -1,0 +1,128 @@
+/* ── COACH PANEL ── */
+.coach-panel-title{font-size:20px;font-weight:900;letter-spacing:1px;margin-bottom:4px;font-family:var(--display)}
+.coach-panel-sub{font-size:11px;color:var(--t3);margin-bottom:20px}
+.coach-section{margin-bottom:24px}
+.coach-section-title{font-family:var(--display);font-size:13px;font-weight:800;letter-spacing:.5px;color:var(--t2);text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
+.coach-gen-form{background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--radius);padding:13px 14px}
+.coach-gen-label{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--t3);margin-bottom:5px;font-family:var(--display)}
+.coach-gen-input{width:100%;padding:9px 11px;border-radius:var(--radius-sm);border:1.5px solid var(--bd2);background:var(--sf3);font-family:var(--body);font-size:13px;color:var(--t);margin-bottom:10px}
+.coach-gen-input:focus{border-color:var(--green);outline:none}
+.coach-gen-btn{width:100%;padding:11px;border-radius:var(--radius-sm);background:var(--green);color:#fff;font-family:var(--display);font-size:13px;font-weight:800;letter-spacing:.5px;border:none;cursor:pointer}
+.coach-gen-result{margin-top:12px;padding:11px 13px;background:var(--sf3);border-radius:var(--radius-sm);border:1.5px solid var(--bd2);display:none}
+.coach-gen-result.show{display:block}
+.coach-gen-result-label{font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--t4);margin-bottom:5px;font-family:var(--display)}
+.coach-gen-code{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--green);margin-bottom:6px;letter-spacing:1px}
+.coach-gen-link{font-size:10px;color:var(--t3);word-break:break-all;margin-bottom:8px;line-height:1.4}
+.coach-copy-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--radius-xs);background:var(--green);color:#fff;font-family:var(--display);font-size:10px;font-weight:800;letter-spacing:.5px;border:none;cursor:pointer}
+.coach-codes-list{display:flex;flex-direction:column;gap:7px}
+.coach-code-row{background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--radius-sm);padding:10px 13px;display:flex;align-items:center;gap:10px}
+.coach-code-row.redeemed{border-color:rgba(5,150,105,0.3);background:rgba(5,150,105,0.03)}
+.coach-code-athlete{font-family:var(--display);font-size:13px;font-weight:800;color:var(--t);flex:1}
+.coach-code-code{font-family:var(--mono);font-size:10px;color:var(--t3);margin-top:1px}
+.coach-code-status{font-family:var(--display);font-size:9px;font-weight:800;letter-spacing:.5px;padding:2px 7px;border-radius:10px;flex-shrink:0}
+.coach-code-status.pending{background:rgba(217,119,6,0.1);color:#92400e;border:1px solid rgba(217,119,6,0.2)}
+.coach-code-status.redeemed{background:rgba(5,150,105,0.1);color:var(--green);border:1px solid rgba(5,150,105,0.2)}
+.coach-empty{font-size:12px;color:var(--t4);text-align:center;padding:20px 0;font-style:italic}
+/* ── COACH USER LIST ── */
+.coach-user-row{background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--radius-sm);padding:10px 13px;display:flex;align-items:flex-start;gap:10px}
+.coach-user-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,rgba(5,150,105,0.12),rgba(2,132,199,0.12));border:1.5px solid var(--bd2);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:13px;font-weight:900;color:var(--green);flex-shrink:0}
+.coach-user-email{font-size:12px;font-weight:600;color:var(--t);line-height:1.3;word-break:break-all}
+.coach-user-meta{font-size:10px;color:var(--t3);margin-top:2px}
+.coach-user-badges{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.coach-user-badge{font-family:var(--display);font-size:8px;font-weight:800;letter-spacing:.5px;padding:2px 6px;border-radius:8px}
+.coach-user-badge-beta{background:rgba(5,150,105,0.1);color:var(--green);border:1px solid rgba(5,150,105,0.2)}
+.coach-user-badge-trialling{background:rgba(217,119,6,0.1);color:#92400e;border:1px solid rgba(217,119,6,0.2)}
+.coach-user-badge-pro{background:rgba(2,132,199,0.1);color:var(--cyan);border:1px solid rgba(2,132,199,0.2)}
+.coach-user-badge-free{background:var(--sf3);color:var(--t4);border:1px solid var(--bd2)}
+.coach-user-badge-expired{background:rgba(220,38,38,0.08);color:var(--red);border:1px solid rgba(220,38,38,0.15)}
+.coach-user-sessions{margin-left:auto;text-align:right;flex-shrink:0}
+.coach-user-sessions-num{font-family:var(--display);font-size:18px;font-weight:900;color:var(--t);line-height:1}
+.coach-user-sessions-lbl{font-size:8px;color:var(--t4);text-transform:uppercase;letter-spacing:.5px;font-family:var(--display)}
+.coach-stats-row{display:flex;gap:8px;margin-bottom:16px}
+.coach-stat-card{flex:1;background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--radius-sm);padding:10px 12px;text-align:center}
+.coach-stat-num{font-family:var(--display);font-size:22px;font-weight:900;color:var(--green)}
+.coach-stat-lbl{font-size:9px;color:var(--t4);text-transform:uppercase;letter-spacing:.5px;font-family:var(--display);margin-top:1px}
+/* ── YOUTUBE POPUP ── */
+.yt-popup-overlay{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,0.75);opacity:0;pointer-events:none;transition:opacity .25s}
+.yt-popup-overlay.open{opacity:1;pointer-events:all}
+.yt-popup-box{position:fixed;top:50%;left:50%;transform:translate(-50%,-52%) scale(.96);z-index:91;width:calc(100vw - 32px);max-width:480px;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.5);transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s;opacity:0}
+.yt-popup-overlay.open .yt-popup-box{transform:translate(-50%,-50%) scale(1);opacity:1}
+.yt-popup-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#111}
+.yt-popup-title{font-family:var(--display);font-size:13px;font-weight:800;color:#fff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 36px)}
+.yt-popup-close{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.yt-popup-frame{position:relative;width:100%;padding-bottom:56.25%}
+.yt-popup-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
+.drill-modal-cue{font-size:13px;color:var(--t2);line-height:1.6;padding:12px 14px;background:var(--sf3);border-radius:var(--radius-sm);border-left:2.5px solid var(--cyan);font-style:italic}
+/* ── INLINE DRILL ICON ── */
+.drill-inline-btn{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:4px;padding:2px 6px;border-radius:6px;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.2);color:var(--cyan);font-size:10px;font-weight:700;font-family:var(--display);letter-spacing:.3px;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.drill-inline-btn:active{background:rgba(0,212,255,0.15)}
+/* ── S&C PANEL ── */
+.sc-panel-title{font-size:20px;font-weight:900;letter-spacing:1px;margin-bottom:4px;font-family:var(--display)}
+.sc-panel-sub{font-size:11px;color:var(--t3);margin-bottom:16px}
+.cal-ofc-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cal-ofc-btn:active .cal-gym-name{color:var(--purple)}
+.cal-gym-ofc-tap{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:7px;font-weight:800;padding:2px 7px;border-radius:10px;background:rgba(124,58,237,0.1);color:var(--purple);border:1px solid rgba(124,58,237,0.25);letter-spacing:.5px;font-family:var(--display);cursor:pointer}
+
+/* ── OFC ACCORDION (S&C tab) ── */
+.ofc-menu-section{margin-top:20px}
+.ofc-menu-header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.ofc-menu-title{font-family:var(--display);font-size:16px;font-weight:900;letter-spacing:.5px;color:var(--t)}
+.ofc-menu-badge{padding:2px 9px;border-radius:20px;font-size:9px;font-weight:800;font-family:var(--display);letter-spacing:.5px;background:rgba(124,58,237,0.1);color:var(--purple);border:1px solid rgba(124,58,237,0.2)}
+.ofc-accordion{display:flex;flex-direction:column;gap:7px}
+.ofc-acc-item{background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--radius);overflow:hidden;transition:border-color .2s}
+.ofc-acc-item.open{border-color:rgba(124,58,237,0.35)}
+.ofc-acc-trigger{display:flex;align-items:center;gap:10px;padding:10px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.ofc-acc-trigger:active{background:var(--sf3)}
+.ofc-acc-num{font-family:var(--display);font-size:9px;font-weight:800;letter-spacing:1.5px;color:var(--purple);text-transform:uppercase;flex-shrink:0;opacity:.7}
+.ofc-acc-name{font-family:var(--display);font-size:15px;font-weight:900;color:var(--t);letter-spacing:.2px;flex:1}
+.ofc-acc-chevron{flex-shrink:0;transition:transform .22s cubic-bezier(.4,0,.2,1);color:var(--t4)}
+.ofc-acc-item.open .ofc-acc-chevron{transform:rotate(180deg)}
+.ofc-acc-body{max-height:0;overflow:hidden;transition:max-height .28s cubic-bezier(.4,0,.2,1)}
+.ofc-acc-item.open .ofc-acc-body{max-height:600px}
+.ofc-acc-content{padding:0 13px 13px;border-top:1px solid var(--bd)}
+.ofc-acc-meta{display:flex;gap:14px;margin:10px 0 8px}
+.ofc-acc-meta-item{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em}
+.ofc-acc-meta-val{display:block;font-family:var(--display);font-size:16px;font-weight:900;color:var(--purple);letter-spacing:0;text-transform:none;margin-top:1px}
+.ofc-acc-intervals{display:flex;gap:3px;flex-wrap:wrap;align-items:center;margin-bottom:7px}
+.ofc-acc-iv-block{height:16px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#fff;letter-spacing:.02em;min-width:14px;padding:0 3px}
+.ofc-acc-iv-work{background:var(--purple)}
+.ofc-acc-iv-rest{background:var(--cyan)}
+.ofc-acc-total{font-size:10px;color:var(--t3);padding-top:6px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.ofc-acc-total-val{font-family:var(--display);font-size:14px;font-weight:900;color:var(--purple)}
+.ofc-acc-note{font-size:10px;color:var(--t3);line-height:1.5;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd)}
+.ofc-acc-block-title{font-family:var(--display);font-size:11px;font-weight:800;letter-spacing:.5px;color:var(--t2);text-transform:uppercase;margin:10px 0 5px}
+.ofc-acc-block-rounds{font-size:9px;color:var(--purple);font-weight:700;margin-left:6px}
+.ofc-acc-block-desc{font-size:10px;color:var(--t3);line-height:1.45;margin-bottom:7px}
+.ofc-acc-prep{background:var(--sf3);border-radius:var(--radius-sm);padding:8px 10px;margin-top:10px;margin-bottom:4px}
+.ofc-acc-prep-title{font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--t4);margin-bottom:6px}
+.ofc-acc-prep-item{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;color:var(--t2);margin-bottom:3px;font-weight:600}
+.ofc-acc-prep-detail{font-size:9px;color:var(--t4);font-weight:400}
+.ofc-acc-prep-time{font-family:var(--display);font-size:11px;font-weight:800;color:var(--t3);flex-shrink:0}
+.ofc-acc-block{background:var(--sf3);border-radius:var(--radius-sm);padding:9px 10px;margin-bottom:7px;border:1px solid var(--bd)}
+.ofc-acc-block-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ofc-acc-recovery-badge{display:inline-block;padding:2px 8px;border-radius:12px;background:rgba(217,119,6,0.12);color:#92400e;font-size:9px;font-weight:700;font-family:var(--display);letter-spacing:.3px;margin-top:5px}
+.ofc-acc-machines{font-size:9px;color:var(--t4);letter-spacing:.3px;padding-top:8px;border-top:1px solid var(--bd);margin-top:6px}
+
+/* ── CONDENSED WEEK CARDS ── */
+.wk-card-simple{background:var(--sf);border-radius:var(--radius);padding:11px 14px;border:1px solid var(--bd);box-shadow:var(--sh);margin-bottom:8px;position:relative}
+.wk-card-simple.current{border-color:var(--green);border-width:1.5px;box-shadow:0 0 0 2px rgba(5,150,105,0.1),var(--sh)}
+.wk-card-simple.past{opacity:0.58;background:var(--sf2)}
+.wk-simple-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.wk-simple-label{font-family:var(--display);font-size:14px;font-weight:900;letter-spacing:.3px;flex:1}
+.wk-simple-band{padding:2px 9px;border-radius:20px;font-size:9px;font-weight:800;font-family:var(--display);letter-spacing:.5px}
+.wk-simple-dates{font-size:10px;color:var(--t3);margin-bottom:8px}
+.wk-simple-desc{font-size:10px;color:var(--t2);margin-bottom:8px;line-height:1.45}
+.wk-metric-ticks{display:flex;flex-wrap:wrap;gap:6px}
+.wk-tick{display:flex;align-items:center;gap:3px;font-size:9px;font-weight:700;font-family:var(--mono);padding:3px 7px;border-radius:20px}
+.wk-tick.done{background:rgba(5,150,105,0.1);color:var(--green);border:1px solid rgba(5,150,105,0.2)}
+.wk-tick.gap{background:rgba(220,38,38,0.08);color:var(--red);border:1px solid rgba(220,38,38,0.15)}
+.wk-tick.na{background:var(--sf3);color:var(--t4);border:1px solid var(--bd)}
+
+/* ── ROADMAP LOCKED WEEK CARDS (free users) ── */
+.wk-card-simple.locked-current{cursor:pointer;border-width:1.5px;box-shadow:0 0 0 2px rgba(5,150,105,0.12),var(--sh)}
+.wk-card-simple.locked-future{cursor:pointer;opacity:.62;padding-top:9px;padding-bottom:9px}
+.wk-card-simple.locked-future .wk-simple-desc{display:none}
+.wk-lock-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;padding:9px 13px;border-radius:var(--radius-sm);background:linear-gradient(135deg,rgba(5,150,105,0.08),rgba(2,132,199,0.08));border:1px dashed rgba(5,150,105,0.3)}
+.wk-lock-row-text{font-size:11px;font-weight:700;color:var(--green);font-family:var(--display);letter-spacing:.3px}
+.wk-lock-mini{display:inline-flex;align-items:center;gap:4px;font-size:9px;color:var(--t4);font-family:var(--mono);font-weight:700}
+

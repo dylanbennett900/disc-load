@@ -1,0 +1,95 @@
+/* ── WEEK CALENDAR: compact row-per-day ── */
+.cal-week{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+.cal-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);background:var(--sf);border:1px solid var(--bd);min-height:38px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .12s}
+.cal-row:active{background:var(--sf3)}
+.cal-row.is-today{border-color:var(--green);border-width:1.5px;box-shadow:0 0 0 2px rgba(5,150,105,0.08)}
+.cal-row.is-expanded{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
+.cal-row-day{width:28px;flex-shrink:0}
+.cal-row-dayname{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--t3);font-family:var(--display);line-height:1}
+.cal-row.is-today .cal-row-dayname{color:var(--green)}
+.cal-row-date{font-size:13px;font-weight:700;color:var(--t);font-family:var(--mono);line-height:1.1}
+.cal-row.is-today .cal-row-date{color:var(--green)}
+.cal-row-pills{display:flex;flex-wrap:wrap;gap:3px;flex:1;align-items:center}
+.cal-pill{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;font-size:8px;font-weight:800;letter-spacing:.4px;font-family:var(--display);line-height:1.3;white-space:nowrap}
+.cal-pill-gym{background:rgba(5,150,105,0.1);color:var(--green);border:1px solid rgba(5,150,105,0.2)}
+.cal-pill-training{background:rgba(2,132,199,0.08);color:var(--cyan);border:1px solid rgba(2,132,199,0.18)}
+.cal-pill-game{background:rgba(2,132,199,0.12);color:var(--cyan);border:1px solid rgba(2,132,199,0.22)}
+.cal-pill-recovery-fatigued{background:rgba(2,132,199,0.08);color:var(--cyan);border:1px solid rgba(2,132,199,0.18)}
+.cal-pill-recovery-sore{background:rgba(217,119,6,0.08);color:var(--amber);border:1px solid rgba(217,119,6,0.2)}
+.cal-pill-recovery-both{background:rgba(124,58,237,0.08);color:var(--purple);border:1px solid rgba(124,58,237,0.18)}
+.cal-pill-rest{font-size:8px;color:var(--t4);font-family:var(--mono);padding:0;background:none;border:none}
+/* expanded detail drawer */
+.cal-expand{background:var(--sf);border:1px solid var(--bd);border-top:none;border-radius:0 0 var(--radius-sm) var(--radius-sm);overflow:hidden;margin-bottom:3px}
+.cal-expand.is-today-expand{border-color:var(--green);border-width:0 1.5px 1.5px 1.5px}
+.cal-slot{border-bottom:1px solid var(--bd);display:flex;flex-direction:column}
+.cal-slot:last-child{border-bottom:none}
+.cal-slot-row{display:flex;min-height:44px}
+.cal-slot-label{width:22px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:6px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--t4);font-family:var(--mono);border-right:1px solid var(--bd);background:var(--sf2)}
+.cal-slot-content{flex:1;min-width:0}
+.cal-ico{display:flex;align-items:center;justify-content:center;flex-shrink:0;padding-top:1px}
+.cal-session{padding:6px 7px;cursor:pointer;border-bottom:1px solid var(--bd);display:flex;align-items:flex-start;gap:5px;transition:background .15s}
+.cal-session:last-child{border-bottom:none}
+.cal-session:hover{background:var(--sf3)}
+.cal-session-body{flex:1;min-width:0}
+.cal-session-name{font-size:9px;font-weight:700;color:var(--t);font-family:var(--display);letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-session-stats{font-size:7px;color:var(--t3);margin-top:2px;line-height:1.4}
+.cal-session-stats b{color:var(--t2);font-weight:600}
+.cal-recovery{padding:6px 7px;display:flex;align-items:flex-start;gap:5px}
+.cal-recovery-lbl{font-size:8px;font-weight:800;color:var(--cyan);font-family:var(--display);letter-spacing:.5px;text-transform:uppercase;line-height:1.3}
+.cal-recovery-tip{font-size:7px;color:var(--t3);line-height:1.45;margin-top:1px}
+.cal-gym-link{font-size:7.5px;color:var(--green);font-weight:600;letter-spacing:.3px;text-decoration:none;opacity:.65;pointer-events:none}
+.cal-empty-pm{padding:6px 7px;font-size:9px;color:var(--bd2);font-family:var(--mono);display:flex;align-items:center;justify-content:center;min-height:28px}
+.cal-unscheduled{margin-bottom:12px;padding:10px 13px;border-radius:var(--radius-sm);background:var(--sf);border:1px dashed var(--bd2);box-shadow:var(--sh)}
+.cal-unscheduled-title{font-size:8px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--t4);margin-bottom:7px;font-family:var(--display)}
+.cal-unsession{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:11px}
+.cal-unsession:last-child{border-bottom:none;padding-bottom:0}
+.week-card.past{opacity:0.58;background:var(--sf2) !important}
+.wk-past-tag{position:absolute;top:-1px;left:50%;transform:translateX(-50%);font-size:7px;font-weight:800;padding:2px 8px;border-radius:0 0 5px 5px;letter-spacing:1px;font-family:var(--display);background:var(--t4);color:#fff}
+/* ── GYM CALENDAR CARD ── */
+.cal-gym-card{padding:6px 7px;display:flex;align-items:flex-start;gap:5px}
+.cal-gym-name{font-size:8px;font-weight:800;color:var(--green);font-family:var(--display);letter-spacing:.5px;line-height:1.3;text-transform:uppercase}
+.cal-gym-intent{font-size:7px;color:var(--t3);line-height:1.45;margin-top:1px}
+.cal-gym-ofc{display:inline-block;margin-top:3px;font-size:7px;font-weight:800;padding:1px 6px;border-radius:10px;background:rgba(124,58,237,0.1);color:var(--purple);border:1px solid rgba(124,58,237,0.2);letter-spacing:.5px;font-family:var(--display)}
+.cal-recovery-inline{padding:6px 7px;display:flex;align-items:flex-start;gap:5px;border-top:1px solid var(--bd)}
+
+/* ── PWA INSTALL BANNER ── */
+/* Banner lives inside #header (sticky) — expands header in-flow, never floats over content or bottom nav */
+#pwa-banner{
+  display:none;align-items:center;gap:11px;
+  padding:9px 12px;margin-top:9px;
+  border-radius:var(--radius-sm);
+  background:linear-gradient(135deg,rgba(5,150,105,0.06),rgba(2,132,199,0.04));
+  border:1.5px solid rgba(5,150,105,0.22);
+  box-shadow:0 1px 6px rgba(5,150,105,0.08);
+  overflow:hidden;
+}
+#pwa-banner.show{display:flex;animation:pwaSlideIn .28s cubic-bezier(.4,0,.2,1)}
+@keyframes pwaSlideIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.pwa-icon{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1.5px solid rgba(5,150,105,0.22);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pwa-text{flex:1;min-width:0}
+.pwa-title{font-size:12px;font-weight:800;color:var(--t);font-family:var(--display);letter-spacing:.4px;line-height:1.2}
+.pwa-sub{font-size:10px;color:var(--t3);margin-top:2px;line-height:1.35}
+.pwa-install{padding:6px 13px;border-radius:20px;background:var(--green);color:#fff;font-size:11px;font-weight:800;font-family:var(--display);letter-spacing:.5px;border:none;cursor:pointer;flex-shrink:0;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.pwa-install:active{background:#047857}
+.pwa-dismiss{width:24px;height:24px;border-radius:50%;background:var(--sf3);border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;color:var(--t4);-webkit-tap-highlight-color:transparent;transition:all .15s}
+.pwa-dismiss:active{background:var(--sf2);color:var(--t2)}
+#pwa-update-bar{position:fixed;top:0;left:0;right:0;z-index:300;background:#059669;color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;transform:translateY(-100%);transition:transform .3s;padding-top:max(10px,env(safe-area-inset-top))}
+#pwa-update-bar.show{transform:translateY(0)}
+.pwa-update-btn{padding:5px 14px;border-radius:20px;background:#fff;color:#059669;font-size:11px;font-weight:800;font-family:var(--display);border:none;cursor:pointer;flex-shrink:0}
+
+/* ── 8-TILE SUMROW ── */
+.sumrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+@media(max-width:360px){.sumrow{grid-template-columns:repeat(2,1fr)}}
+.sc{background:var(--sf);border-radius:var(--radius);padding:12px 13px;box-shadow:var(--sh);border:1px solid var(--bd)}
+.sl{font-size:8px;color:var(--t3);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:4px;font-weight:600}
+.sv{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1;color:var(--t)}
+.su{font-size:9px;margin-left:2px;color:var(--t4);font-family:var(--body);font-weight:400}
+
+/* ── WEEK STRIP NAMING ── */
+.wk-iso{font-family:var(--display);font-size:10px;font-weight:800;letter-spacing:.3px;line-height:1.2}
+.wk-tourn-name{font-size:7px;color:var(--t4);letter-spacing:.3px;margin-top:0;line-height:1.3;font-weight:500}
+
+/* ── SESSION WEEK SEPARATOR ── */
+.slist-week-sep{padding:9px 2px 5px;font-size:8px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--t4);font-family:var(--display);display:flex;align-items:center;gap:8px}
+.slist-week-sep::after{content:'';flex:1;height:1px;background:var(--bd2)}
+
