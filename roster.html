@@ -344,6 +344,7 @@ main.wide{max-width:1400px}
 .cw-tm.on{border:1.5px solid transparent;background:rgba(0,212,255,.16);color:#006a80}.cw-tm.ev{border:1.5px solid transparent;background:rgba(255,180,0,.2);color:#7a5200}
 @media(max-width:480px){.cw-tg{flex-direction:column}.cw-tm{padding:5px 7px}}
 .cw-un{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:9px 10px;border-top:1px solid var(--bd);font-size:12px;color:var(--t3)}
+.cw-also{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--t2)}
 .cw-note{font-size:12.5px;line-height:1.5;color:var(--t2);margin-top:9px}.cw-note.amber{color:#8a5c00}
 </style>
 </head>
@@ -1551,7 +1552,7 @@ function cwStart(cid,ws){
   cwD={cid:cid,uid:uid,name:c.name,ws:ws,W:W,team:team,teamTime:tt,
     gymTime:seven.map(function(i){return src.gymTime?src.gymTime[i]||null:src.gym||'am'}),
     fcTime:seven.map(function(i){return src.fcTime?src.fcTime[i]||null:'am'}),
-    p:plPlace(W.days),gd2:-1,ev:seven.filter(function(i){return W.days[i].indexOf('tourn')>=0}),seen:Object.assign({},weeks[uid].seen),dirty:false};
+    p:plPlace(W.days),gd2:-1,ev:seven.filter(function(i){return W.days[i].indexOf('tourn')>=0}),seen:Object.assign({},weeks[uid].seen),dirty:false,also:{}};
   W.days.forEach(function(d,i){if(d.indexOf('gd2')>=0)cwD.gd2=i});
   cwFill();cwSel=null;cwSug=null;renderWeek();
 }
@@ -1605,7 +1606,18 @@ function renderWeek(){
   if(sug&&!PL_MOVABLE.every(function(k){return d.p[k]===sug[k]}))h+='<button class="link" onclick="cwUseSug()">Use the suggested layout</button>';
   if(!w.access)h+=cwAccess({app_user_id:d.uid});
   var own=d.ws&&(w.one||[]).some(function(o){return o.ws===d.ws});
-  h+='<div class="sheet-acts">'+(own?'<button class="btn" onclick="cwClear()">Back to usual</button>':'<span></span>')+'<div style="display:flex;gap:8px;margin-left:auto"><button class="btn" onclick="closeWeek()">Close</button><button class="btn p" id="cwSaveBtn" onclick="cwSave()">'+(d.ws?'Save week':'Save usual week')+'</button></div></div>';
+  if(d.ws){
+    var nx=cwAdd(d.ws,7),canNext=nx<=scopes[scopes.length-1][0],nxW=cwWeek(d.uid,nx),others=(w.one||[]).filter(function(o){return o.ws>=ws0&&o.ws!==d.ws&&!(d.also.next&&o.ws===nx)});
+    h+='<div class="cw-also"><b>Also save to</b>'+(canNext?'<button class="chip'+(d.also.next?' on':'')+'" aria-pressed="'+!!d.also.next+'" onclick="cwAlso(\'next\')">'+(d.also.next?'✓ ':'')+(d.ws===ws0?'Next week':'Week of '+fmtShort(nx))+'</button>':'')
+      +'<button class="chip'+(d.also.usual?' on':'')+'" aria-pressed="'+!!d.also.usual+'" onclick="cwAlso(\'usual\')">'+(d.also.usual?'✓ ':'')+'Usual week</button></div>';
+    var al=[];
+    if(d.also.next&&nxW.kind!=='usual')al.push('Replaces their '+(nxW.kind==='taper'?'auto taper week':'one-off plan')+' for the week of '+fmtShort(nx)+'.');
+    if(d.also.next&&nxW.changed.length)al.push('Replaces the days they changed that week ('+nxW.changed.map(function(i){return WK_DAYS[i]}).join(', ')+').');
+    if(d.also.usual)al.push('Becomes their default every week.'+(others.length?' Weeks with their own plan (•) stay as they are.':''));
+    if((d.also.next||d.also.usual)&&(evWk||d.gd2>=0))al.push('Event days and GD-2 Power Up stay on this week only.');
+    if(al.length)h+='<div class="cw-note">'+al.join(' ')+'</div>';
+  }
+  h+='<div class="sheet-acts">'+(own?'<button class="btn" onclick="cwClear()">Back to usual</button>':'<span></span>')+'<div style="display:flex;gap:8px;margin-left:auto"><button class="btn" onclick="closeWeek()">Close</button><button class="btn p" id="cwSaveBtn" onclick="cwSave()">'+(!d.ws?'Save usual week':d.also.next&&d.also.usual?'Save all 3':d.also.next?'Save both weeks':d.also.usual?'Save + set usual':'Save week')+'</button></div></div>';
   el.innerHTML=h;el.scrollTop=top;
 }
 async function cwSend(action,extra,msg){
@@ -1614,7 +1626,26 @@ async function cwSend(action,extra,msg){
   catch(e){toast(e.message);renderWeek()}
   finally{cwBusy=false}
 }
-function cwSave(){return cwSend('save',{tpl:{team:cwD.team,teamTime:cwD.teamTime,gymTime:cwD.gymTime,fcTime:cwD.fcTime,days:cwDays()}},'Saved to '+cwD.name+'\'s Frisbee Track')}
+function cwAlso(k){cwD.also[k]=!cwD.also[k];renderWeek()}
+// Saves the week on screen, then copies it to next week and/or the usual week if ticked
+async function cwSave(){
+  if(cwBusy)return;cwBusy=true;var d=cwD,b=document.getElementById('cwSaveBtn'),done=[];b.disabled=true;b.textContent='Saving…';
+  var tpl=function(days){return{team:d.team.slice(),teamTime:Object.assign({},d.teamTime),gymTime:d.gymTime.slice(),fcTime:d.fcTime.slice(),days:days}};
+  var full=cwDays(),plain=full.map(function(x){return x.filter(function(k){return k!=='tourn'&&k!=='gd2'})});
+  var jobs=[{ws:d.ws,tpl:tpl(full),l:d.ws?'week of '+fmtShort(d.ws):'usual week'}];
+  if(d.ws&&d.also.next)jobs.push({ws:cwAdd(d.ws,7),tpl:tpl(plain),l:'week of '+fmtShort(cwAdd(d.ws,7))});
+  if(d.ws&&d.also.usual)jobs.push({ws:null,tpl:tpl(plain),l:'usual week'});
+  var seen=Object.assign({},d.seen);
+  try{
+    for(var i=0;i<jobs.length;i++){
+      await weekApi('save',{user_id:d.uid,ws:jobs[i].ws,seen:seen,tpl:jobs[i].tpl});done.push(jobs[i].l);
+      if(jobs[i].ws){seen.week_one=weeks[d.uid].seen.week_one;seen.week_overrides=weeks[d.uid].seen.week_overrides} // our own save moved these on
+    }
+    toast('Saved for '+d.name+': '+done.join(' + '));
+  }catch(e){toast((done.length?'Only saved '+done.join(' + ')+'. ':'')+e.message);if(!done.length){if(cwD===d)renderWeek();return}}
+  finally{cwBusy=false}
+  if(cwD===d)cwStart(d.cid,d.ws);refresh();
+}
 function cwClear(){if(!confirm('Remove this one-off plan? '+cwD.name+' goes back to their usual week.'))return;return cwSend('clear',{},'Back to their usual week')}
 // ── Client sheet (full card in an overlay) ──
 function openClient(id){sheetId=id;renderSheet();var el=document.getElementById('csheet');el.classList.add('open');el.scrollTop=0;document.body.style.overflow='hidden'}
