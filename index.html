@@ -4509,10 +4509,29 @@ async function loadWeekStuff(){
   applyHomeMode();
   if(normOn()||Object.keys(teamWeekBands).length){try{renderDashboard()}catch(e){}}
 }
+var wkWrites=0,wkPending=0,wkRefreshing=false;
 function saveKv(key,obj){
   if(!currentUser||!SUPABASE_READY)return Promise.resolve();
-  return sb.from('user_kv').upsert({user_id:currentUser.id,key:key,value:typeof obj==='string'?obj:JSON.stringify(obj),updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
+  var wk=key.indexOf('week_')===0;if(wk){wkWrites++;wkPending++;}
+  var q=Promise.resolve(sb.from('user_kv').upsert({user_id:currentUser.id,key:key,value:typeof obj==='string'?obj:JSON.stringify(obj),updated_at:new Date().toISOString()},{onConflict:'user_id,key'}));
+  var done=function(){if(wk)wkPending--};q.then(done,done);
+  return q;
 }
+// Coming back to the app: pick up week changes made elsewhere (coach planning from the Hub, another device).
+// Keeps what's on screen if the read fails or the player saves their own change in the meantime.
+async function refreshWeek(){
+  if(!currentUser||!SUPABASE_READY||wkRefreshing||wkPending)return;
+  var uid=currentUser.id,w0=wkWrites;wkRefreshing=true;
+  try{
+    var r=await sb.from('user_kv').select('key,value').eq('user_id',uid).in('key',['week_one','week_template','week_overrides']);
+    if(r.error||!r.data||!currentUser||currentUser.id!==uid||wkPending||wkWrites!==w0)return;
+    var v={};r.data.forEach(function(x){v[x.key]=JSON.parse(x.value)});
+    var one=v.week_one||[],tpl=v.week_template||null,ov=v.week_overrides||{};
+    if(JSON.stringify([one,tpl,ov])===JSON.stringify([weekOne,weekTpl,weekOv]))return;
+    weekOne=one;weekTpl=tpl;weekOv=ov;renderHomeV2();
+  }catch(e){}finally{wkRefreshing=false}
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refreshWeek()});
 
 // Rules-based week generator (DBSP week rules, Nov 2026)
 function genWeek(team){
