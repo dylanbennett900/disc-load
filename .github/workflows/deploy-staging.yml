@@ -1,0 +1,59 @@
+name: Deploy staging
+# Builds the Vite app for the staging address and publishes it to the separate
+# dylanbennett900/disc-load-staging repo (served at
+# https://dylanbennett900.github.io/disc-load-staging/).
+# The live site is never touched by this workflow.
+on:
+  push:
+    branches: [vite-migration]
+
+concurrency:
+  group: staging
+  cancel-in-progress: true
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build for staging
+        env:
+          VITE_BASE: /disc-load-staging/
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          VITE_STRIPE_PK: ${{ secrets.STRIPE_PK }}
+          VITE_STRIPE_PRICE_MONTHLY: ${{ secrets.STRIPE_PRICE_MONTHLY }}
+          VITE_STRIPE_PRICE_ANNUAL: ${{ secrets.STRIPE_PRICE_ANNUAL }}
+        run: npm run build
+
+      - name: Stamp the build time (drives the "new version available" banner)
+        run: |
+          sed -i "s/^var FT_BUILD='[^']*';/var FT_BUILD='$(TZ=Australia/Sydney date '+%-d %b %H:%M')';/" dist/index.html
+          grep -q "^var FT_BUILD='" dist/index.html
+          touch dist/.nojekyll
+
+      - name: Publish to disc-load-staging (gh-pages branch)
+        env:
+          TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::STAGING_DEPLOY_TOKEN secret is not set yet, so the build was not published."
+            exit 0
+          fi
+          cd dist
+          git init -q -b gh-pages
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          git commit -q -m "Staging build from disc-load@${GITHUB_SHA::7}"
+          git push --force "https://x-access-token:${TOKEN}@github.com/dylanbennett900/disc-load-staging.git" gh-pages
