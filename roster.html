@@ -926,7 +926,9 @@ function jump(id){if(filter!=='all'&&filter!=='active'){filter='active';render()
 // ── To-dos ──
 var SECTION_ORDER=['RA','DBSP','Personal'];
 function onAdd(){if(tab==='todo'||tab==='today'||tab==='leads')openTodo();else openEditor()}
-// ── Leads: applications from dbsportperformance.com/guide (submit-lead function) ──
+// ── Leads: applications from dbsportperformance.com/guide (submit-lead function), plus everyone new who downloads the
+// free guide (a database trigger copies them in from guide_leads and ebook_subscribers) ──
+function isDl(l){return /-download$/.test(l.source||'')}
 var LEAD_ST=[['new','New'],['messaged','Messaged'],['call','Call booked'],['signed','Signed'],['not_now','Not now']];
 function agoTxt(ts){var m=Math.round((Date.now()-new Date(ts))/60000);if(m<60)return m+'m ago';var h=Math.round(m/60);if(h<24)return h+'h ago';var d=Math.round(h/24);return d+'d ago'}
 function leadCard(l){
@@ -934,18 +936,21 @@ function leadCard(l){
   var nd=l.next_date?daysUntil(l.next_date):null;
   var next=l.next_type&&l.next_type!=='Nothing locked in'?l.next_type+(l.next_date?' · '+fmtShort(l.next_date)+(nd!==null&&nd>=0?' ('+nd+'d)':''):''):(l.next_type||'');
   var tags=[];
+  if(isDl(l))tags.push('<span class="pill grey">Guide download</span>');
   if(l.injured_now)tags.push('<span class="pill red">Rehab lead</span>');
   if(nd!==null&&nd>=0&&nd<=42)tags.push('<span class="pill amber">'+esc(l.next_type||'Date')+' in '+nd+'d</span>');
   if(l.sport&&l.sport!=='Ultimate frisbee')tags.push('<span class="pill grey">'+esc(l.sport)+'</span>');
   if(l.level)tags.push('<span class="pill cl">'+esc(l.level)+'</span>');
   var cn=l.client_id&&clientName(l.client_id);
+  var answers=qa('Sport',l.sport)+qa('Plays for',l.team)+qa('Working on',l.work_ons)+qa('Injuries / niggles',l.injuries)+qa('Next big date',next);
   return '<div class="card lead st-'+esc(l.status)+'" id="lead-'+l.id+'">'
-    +'<div class="lead-h"><b>'+esc(l.name)+'</b>'+(l.instagram?'<a href="https://instagram.com/'+encodeURIComponent(l.instagram)+'" target="_blank" rel="noopener">@'+esc(l.instagram)+'</a>':'')+'<span class="ago">'+agoTxt(l.created_at)+'</span></div>'
+    +'<div class="lead-h"><b>'+esc(l.name)+'</b>'+(l.instagram?'<a href="https://instagram.com/'+encodeURIComponent(l.instagram)+'" target="_blank" rel="noopener">@'+esc(l.instagram)+'</a>':'')+(l.email?'<a href="mailto:'+esc(encodeURIComponent(l.email).replace('%40','@'))+'">'+esc(l.email)+'</a>':'')+'<span class="ago">'+agoTxt(l.created_at)+'</span></div>'
     +(tags.length?'<div class="lead-tags">'+tags.join('')+'</div>':'<div style="height:8px"></div>')
-    +'<div class="lead-qa">'+qa('Sport',l.sport)+qa('Plays for',l.team)+qa('Working on',l.work_ons)+qa('Injuries / niggles',l.injuries)+qa('Next big date',next)+'</div>'
+    +(answers?'<div class="lead-qa">'+answers+'</div>':'')
     +'<div class="lead-st">'+LEAD_ST.map(function(x){return '<button class="chip'+(l.status===x[0]?' on':'')+'" onclick="leadStatus(\''+l.id+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'
     +'<textarea placeholder="Notes (saves when you click away)" onchange="leadNote(\''+l.id+'\',this.value)">'+esc(l.notes||'')+'</textarea>'
     +'<div class="lead-act">'+(l.instagram?'<a class="btn sm p" href="https://ig.me/m/'+encodeURIComponent(l.instagram)+'" target="_blank" rel="noopener">Message</a>':'')
+    +(l.email?'<a class="btn sm'+(l.instagram?'':' p')+'" href="mailto:'+esc(encodeURIComponent(l.email).replace('%40','@'))+'?subject=The%20High%20Performance%20Puzzle">Email</a>':'')
     +(cn?'<button class="btn sm" onclick="openClient(\''+l.client_id+'\')">Open client: '+esc(cn)+'</button>':'<button class="btn sm" onclick="leadConvert(\''+l.id+'\')">Signed → make client</button>')
     +'<button class="btn sm danger" style="margin-left:auto" onclick="leadDelete(\''+l.id+'\')">Delete</button></div></div>';
 }
@@ -960,9 +965,11 @@ function renderLeads(){
     +'<div class="stat"><div class="k">In DMs</div><div class="v">'+(c('messaged')+c('call'))+'</div></div>'
     +'<div class="stat"><div class="k">Signed</div><div class="v">'+c('signed')+'</div></div>'
     +'<div class="stat"><div class="k">Last 30 days</div><div class="v">'+leads.filter(function(l){return Date.now()-new Date(l.created_at)<30*864e5}).length+'</div></div></div>';
-  h+='<div class="bar">'+[['open','Open'],['signed','Signed'],['not_now','Not now'],['all','All']].map(function(f){return '<button class="chip'+(lFilter===f[0]?' on':'')+'" onclick="lFilter=\''+f[0]+'\';renderLeads()">'+f[1]+'</button>'}).join('')+'</div>';
-  var list=leads.filter(function(l){return lFilter==='all'||(lFilter==='open'?['new','messaged','call'].indexOf(l.status)>=0:l.status===lFilter)});
-  h+=list.length?list.map(leadCard).join(''):'<div class="empty">'+(leads.length?'Nothing here.':'No applications yet. They land here from the apply form on dbsportperformance.com/guide.')+'</div>';
+  h+='<div class="bar">'+[['open','Open'],['applied','Applied'],['downloads','Guide downloads'],['signed','Signed'],['not_now','Not now'],['all','All']].map(function(f){return '<button class="chip'+(lFilter===f[0]?' on':'')+'" onclick="lFilter=\''+f[0]+'\';renderLeads()">'+f[1]+'</button>'}).join('')+'</div>';
+  var isOpen=function(l){return ['new','messaged','call'].indexOf(l.status)>=0};
+  var list=leads.filter(function(l){return lFilter==='all'||(lFilter==='open'?isOpen(l):lFilter==='applied'?isOpen(l)&&!isDl(l):lFilter==='downloads'?isOpen(l)&&isDl(l):l.status===lFilter)});
+  if(lFilter==='open')list=list.filter(function(l){return !isDl(l)}).concat(list.filter(isDl)); // applications first
+  h+=list.length?list.map(leadCard).join(''):'<div class="empty">'+(leads.length?'Nothing here.':'No leads yet. Coaching applications and guide downloads from dbsportperformance.com land here.')+'</div>';
   main.innerHTML=h;
 }
 function leadById(id){return leads.find(function(l){return l.id===id})}
@@ -974,7 +981,7 @@ async function leadConvert(id){var l=leadById(id);if(!l)return;
   if(!confirm('Make '+l.name+' a client ('+(l.injured_now?'Injury rehab':'Custom coaching')+')? You can change the offer on their card.'))return;
   try{var r=await api('lead_convert',{id:id})}catch(e){toast(e.message);return}
   toast('Client card added');await load();if(r&&r.client_id)openClient(r.client_id)}
-async function leadDelete(id){var l=leadById(id);if(!l||!confirm('Delete '+l.name+'\'s application?'))return;
+async function leadDelete(id){var l=leadById(id);if(!l||!confirm('Delete '+l.name+' from your leads?'))return;
   try{await api('lead_delete',{id:id})}catch(e){toast(e.message);return}toast('Deleted');await load()}
 function sections(){var s=SECTION_ORDER.slice();todos.forEach(function(t){if(t.section&&s.indexOf(t.section)<0)s.push(t.section)});return s}
 function renderTodos(){

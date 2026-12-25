@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
         db.from('promo_codes').select('id,code,label,team_key').not('code', 'like', 'DBSP-%').order('code'),
         db.from('coach_todos').select('*').order('sort').order('created_at'),
         db.from('coach_dismissals').select('key,cleared_at'),
-        db.from('coach_leads').select('id,name,instagram,sport,team,level,injuries,injured_now,work_ons,next_type,next_date,status,notes,todo_id,client_id,created_at').order('created_at', { ascending: false }).limit(200),
+        db.from('coach_leads').select('id,name,instagram,sport,team,level,injuries,injured_now,work_ons,next_type,next_date,status,notes,todo_id,client_id,created_at,email,source').order('created_at', { ascending: false }).limit(1000),
       ]);
       if (c.error) throw c.error;
       const list = await db.auth.admin.listUsers({ perPage: 1000 });
@@ -396,7 +396,7 @@ Deno.serve(async (req) => {
       const c = await db.from('coach_clients').insert({
         kind: 'client', status: 'active', offer, name: L.name,
         team: [L.team, L.level].filter(Boolean).join(', ') || null,
-        contact: L.instagram ? '@' + L.instagram : null,
+        contact: L.instagram ? '@' + L.instagram : (L.email || null),
         next_tournament: L.next_type && L.next_type !== 'Nothing locked in' ? L.next_type : null,
         tournament_date: L.next_date || null,
         goals: goals || null,
